@@ -197,7 +197,7 @@ const FoodBridgeUI = (() => {
             <a class="navbar-brand d-flex align-items-center gap-2 m-0" href="/pages/index.html">
               <img src="/images/logo-leaf.svg" alt="FoodBridge" width="36" height="36" class="rounded-3" />
               <span class="lh-1">
-                <span class="font-display fw-bold fs-5 text-dark d-block">FoodBridge</span>
+                <span class="font-display fw-bold fs-5 text-white d-block">FoodBridge</span>
                 <span class="text-forest fw-bold" style="font-size:0.62rem;letter-spacing:0.12em;">ZERO-WASTE NETWORK</span>
               </span>
             </a>
@@ -221,12 +221,12 @@ const FoodBridgeUI = (() => {
             <div class="d-flex align-items-center gap-2">
               ${user ? `
                 <div class="dropdown">
-                  <button class="btn btn-light border position-relative rounded-3 btn-sm py-1.5 px-2.5" type="button" data-bs-toggle="dropdown">
+                  <button class="btn btn-outline-secondary position-relative rounded-3 btn-sm py-1.5 px-2.5" type="button" data-bs-toggle="dropdown" aria-label="Notifications">
                     <i class="bi bi-bell"></i>
                     <span id="fbNotifBadge" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-warning text-dark d-none">0</span>
                   </button>
-                  <div class="dropdown-menu dropdown-menu-end shadow border fb-notif-menu p-0 rounded-4">
-                    <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-light">
+                  <div class="dropdown-menu dropdown-menu-end shadow border fb-notif-menu p-0 rounded-4 overflow-hidden">
+                    <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-cream">
                       <strong class="small">Notifications</strong>
                       <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-forest fw-semibold" id="fbMarkAllRead">Mark all read</button>
                     </div>
@@ -235,7 +235,7 @@ const FoodBridgeUI = (() => {
                     </div>
                   </div>
                 </div>
-                <div class="d-none d-xl-flex align-items-center gap-2 bg-white border rounded-3 px-2.5 py-1">
+                <div class="d-none d-xl-flex align-items-center gap-2 bg-cream border rounded-3 px-2.5 py-1">
                   <i class="bi bi-person-circle text-forest"></i>
                   <div class="lh-1">
                     <div class="small fw-bold text-truncate" style="max-width:135px;">
@@ -336,18 +336,18 @@ const FoodBridgeUI = (() => {
     const mount = document.getElementById('fb-footer-mount');
     if (!mount) return;
     mount.innerHTML = `
-      <footer class="py-5 border-top bg-white mt-auto">
+      <footer class="py-5 border-top bg-cream mt-auto">
         <div class="container">
           <div class="row g-4 small">
             <div class="col-lg-4">
               <div class="d-flex align-items-center gap-2 mb-2">
                 <img src="/images/logo-leaf.svg" alt="FoodBridge" width="30" height="30" class="rounded-3" />
-                <strong class="font-display fs-5 text-dark">FoodBridge</strong>
+                <strong class="font-display fs-5 text-white">FoodBridge</strong>
               </div>
               <p class="text-secondary mb-0">Connecting food donors, verified NGOs, and volunteer couriers to eliminate preventable food waste safely and transparently.</p>
             </div>
             <div class="col-6 col-lg-2">
-              <h6 class="fw-bold text-dark mb-2">Platform</h6>
+              <h6 class="fw-bold text-white mb-2">Platform</h6>
               <ul class="list-unstyled d-flex flex-column gap-1.5 mb-0">
                 <li><a href="/pages/index.html" class="text-secondary text-decoration-none">Home</a></li>
                 <li><a href="/pages/marketplace.html" class="text-secondary text-decoration-none">Available Food</a></li>
@@ -356,7 +356,7 @@ const FoodBridgeUI = (() => {
               </ul>
             </div>
             <div class="col-6 col-lg-2">
-              <h6 class="fw-bold text-dark mb-2">Organization</h6>
+              <h6 class="fw-bold text-white mb-2">Organization</h6>
               <ul class="list-unstyled d-flex flex-column gap-1.5 mb-0">
                 <li><a href="/pages/about.html" class="text-secondary text-decoration-none">About Us</a></li>
                 <li><a href="/pages/contact.html" class="text-secondary text-decoration-none">Contact Us</a></li>
@@ -365,7 +365,7 @@ const FoodBridgeUI = (() => {
               </ul>
             </div>
             <div class="col-lg-4">
-              <h6 class="fw-bold text-dark mb-2">Contact Information</h6>
+              <h6 class="fw-bold text-white mb-2">Contact Information</h6>
               <p class="text-secondary mb-1"><i class="bi bi-geo-alt text-forest me-1"></i>100 Residency Road, Indiranagar, Bengaluru 560038</p>
               <p class="text-secondary mb-1"><i class="bi bi-telephone text-forest me-1"></i>+91-98000-00001 (24×7 Dispatch Desk)</p>
               <p class="text-secondary mb-2"><i class="bi bi-envelope text-forest me-1"></i>support@foodbridge.org</p>
@@ -418,7 +418,7 @@ const FoodBridgeUI = (() => {
               <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body text-center p-4">
-              <img id="fbQrImg" src="" alt="QR Code" class="img-fluid rounded-3 border p-2 bg-white shadow-sm" style="max-width:220px;">
+              <img id="fbQrImg" src="" alt="QR Code" class="img-fluid rounded-3 border p-2 fb-qr-frame shadow-sm" style="max-width:220px;">
               <p id="fbQrSub" class="small text-muted mt-3 mb-0"></p>
             </div>
           </div>

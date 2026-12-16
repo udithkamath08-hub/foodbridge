@@ -9,6 +9,18 @@
 const FB_TOKEN_KEY = 'fb_jwt_token';
 const FB_USER_KEY = 'fb_current_user';
 
+(() => {
+  if (typeof document !== 'undefined') {
+    document.documentElement.setAttribute('data-bs-theme', 'dark');
+    if (document.head && !document.querySelector('meta[name="color-scheme"]')) {
+      const m = document.createElement('meta');
+      m.name = 'color-scheme';
+      m.content = 'dark';
+      document.head.appendChild(m);
+    }
+  }
+})();
+
 const FoodBridgeAPI = (() => {
   let inflightCount = 0;
 
@@ -189,6 +201,7 @@ const FoodBridgeAPI = (() => {
 
     // Public
     publicStats: () => request('/public/stats', { silentError: true, skipAuthRedirect: true }),
+    publicDemoAccounts: () => request('/public/demo-accounts', { silentError: true, skipAuthRedirect: true }),
     submitContact: (payload) => request('/public/contact', { method: 'POST', body: payload, skipAuthRedirect: true }),
 
     // Donations (canonical /api/donations)
