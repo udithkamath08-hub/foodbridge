@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NGO Dashboard — FoodBridge</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body>
+  <div id="fb-navbar-mount"></div>
+  <div id="fb-mobile-sidebar-mount"></div>
+
+  <div class="fb-app-shell">
+    <aside class="fb-sidebar" id="fb-sidebar-mount"></aside>
+
+    <main class="fb-main-content">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+          <span class="text-forest fw-bold text-uppercase small" id="ngoOrgTag">NGO Portal</span>
+          <h1 class="font-display h3 fw-bold mb-0">NGO Dashboard</h1>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="/pages/ngo-tracking.html" class="btn btn-outline-secondary btn-sm rounded-3">Donation Tracking</a>
+          <a href="/pages/marketplace.html" class="btn btn-forest btn-sm rounded-3 px-3"><i class="bi bi-shop me-1"></i> Available Food</a>
+        </div>
+      </div>
+
+      <div id="verifyBanner" class="mb-4"></div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-md-4"><div class="fb-kpi-card"><div class="small text-muted fw-semibold">Servings Secured</div><div id="kpiMeals" class="font-display fs-2 fw-bold text-forest mt-1">0</div></div></div>
+        <div class="col-md-4"><div class="fb-kpi-card"><div class="small text-muted fw-semibold">Active Requests</div><div id="kpiActive" class="font-display fs-2 fw-bold text-warning mt-1">0</div></div></div>
+        <div class="col-md-4"><div class="fb-kpi-card"><div class="small text-muted fw-semibold">Completed Deliveries</div><div id="kpiDone" class="font-display fs-2 fw-bold text-success mt-1">0</div></div></div>
+      </div>
+
+      <h5 class="fw-bold mb-3"><i class="bi bi-stars text-warning me-1"></i> Recommended Surplus Food Nearby</h5>
+      <div id="recommendedGrid" class="row g-4 mb-5"></div>
+
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="fw-bold mb-0">Recent Food Requests</h5>
+        <a href="/pages/ngo-requests.html" class="small fw-bold text-forest text-decoration-none">View All Requests →</a>
+      </div>
+      <div id="recentReqs" class="d-flex flex-column gap-3"></div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      const user = await FoodBridgeAPI.requireRole(['NGO', 'ADMIN']);
+      if (!user) return;
+      FoodBridgeUI.renderNavbar(user, true);
+      FoodBridgeUI.renderRoleSidebar('NGO');
+      document.getElementById('ngoOrgTag').textContent = `NGO Portal · ${user.organizationName || user.fullName}`;
+
+      if (user.verificationStatus === 'PENDING') {
+        document.getElementById('verifyBanner').innerHTML = `<div class="alert alert-warning rounded-4 small mb-0"><i class="bi bi-hourglass-split me-1"></i><strong>Verification Pending:</strong> Admin is reviewing your NGO registration. Update details anytime on <a href="/pages/ngo-profile.html" class="fw-bold">Profile &amp; Verification</a>.</div>`;
+      } else if (user.verificationStatus === 'REJECTED') {
+        document.getElementById('verifyBanner').innerHTML = `<div class="alert alert-danger rounded-4 small mb-0"><i class="bi bi-exclamation-octagon me-1"></i><strong>Verification Rejected:</strong> Please resubmit your NGO details on <a href="/pages/ngo-profile.html" class="fw-bold">Profile &amp; Verification</a>.</div>`;
+      }
+
+      const [reqs, listings] = await Promise.all([FoodBridgeAPI.myRequests(), FoodBridgeAPI.browseListings({ city: user.city })]);
+      document.getElementById('kpiMeals').textContent = reqs.filter((r) => !['REJECTED', 'CANCELLED'].includes(r.status)).reduce((a, r) => a + r.requestedServings, 0);
+      document.getElementById('kpiActive').textContent = reqs.filter((r) => ['PENDING', 'APPROVED', 'VOLUNTEER_ASSIGNED', 'PICKED_UP'].includes(r.status)).length;
+      document.getElementById('kpiDone').textContent = reqs.filter((r) => ['DELIVERED', 'COMPLETED'].includes(r.status)).length;
+
+      const e = FoodBridgeAPI.escapeHtml;
+      document.getElementById('recommendedGrid').innerHTML = listings.slice(0, 3).map((l) => `
+        <div class="col-md-4">
+          <div class="fb-card overflow-hidden h-100 d-flex flex-column">
+            <img src="${e(l.imageUrl || FoodBridgeUI.FALLBACK_FOOD_IMG)}" onerror="this.src='${FoodBridgeUI.FALLBACK_FOOD_IMG}'" class="fb-food-img" />
+            <div class="p-3.5 small d-flex flex-column flex-grow-1">
+              <div class="d-flex justify-content-between mb-1">${FoodBridgeUI.expiryBadge(l.expiresAt)}<span class="fw-bold text-forest">${l.remainingServings} srv left</span></div>
+              <h6 class="fw-bold mb-1">${e(l.title)}</h6>
+              <div class="text-muted mb-3">${e(l.donorOrganization)} · ${e(l.city)}</div>
+              <div class="mt-auto d-flex gap-2">
+                <a href="/pages/ngo-request-food.html?listingId=${l.id}" class="btn btn-forest btn-sm flex-grow-1 rounded-3">Request Food</a>
+                <a href="/pages/donation-details.html?id=${l.id}" class="btn btn-outline-secondary btn-sm rounded-3">Details</a>
+              </div>
+            </div>
+          </div>
+        </div>`).join('') || `<div class="col-12"><div class="fb-card p-4 text-center text-muted small">No available food in ${e(user.city)} right now.</div></div>`;
+
+      document.getElementById('recentReqs').innerHTML = reqs.slice(0, 3).map((r) => `
+        <div class="fb-card p-3.5 small d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div>
+            ${FoodBridgeUI.statusBadge(r.trackingStatus)}
+            <strong class="ms-2">${e(r.listingTitle)}</strong> (${r.requestedServings} servings) · <span class="text-muted">${e(r.donorOrganization)}</span>
+          </div>
+          <a href="/pages/ngo-tracking.html" class="btn btn-outline-secondary btn-sm rounded-3">Track Status</a>
+        </div>`).join('') || `<div class="fb-card p-4 text-center text-muted small">No requests submitted yet.</div>`;
+    })();
+  </script>
+</body>
+</html>

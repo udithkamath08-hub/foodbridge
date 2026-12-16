@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NGO Verification — FoodBridge Admin</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body>
+  <div id="fb-navbar-mount"></div>
+  <div id="fb-mobile-sidebar-mount"></div>
+
+  <div class="fb-app-shell">
+    <aside class="fb-sidebar" id="fb-sidebar-mount"></aside>
+
+    <main class="fb-main-content">
+      <div class="mb-4">
+        <span class="text-forest fw-bold text-uppercase small">Admin Console</span>
+        <h1 class="font-display h3 fw-bold mb-1">NGO Registration Verification</h1>
+        <p class="small text-secondary mb-0">Inspect NGO 80G/12A credentials, capacity, and mission statements before verifying or rejecting.</p>
+      </div>
+
+      <div id="ngoList" class="d-flex flex-column gap-3"></div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      const user = await FoodBridgeAPI.requireRole(['ADMIN']);
+      if (!user) return;
+      FoodBridgeUI.renderNavbar(user, true);
+      FoodBridgeUI.renderRoleSidebar('ADMIN');
+
+      async function load() {
+        const ngos = (await FoodBridgeAPI.adminUsers()).filter((u) => u.role === 'NGO');
+        const box = document.getElementById('ngoList');
+        const e = FoodBridgeAPI.escapeHtml;
+        if (!ngos.length) {
+          box.innerHTML = `<div class="fb-card p-5 text-center text-muted">No registered NGOs yet.</div>`;
+          return;
+        }
+        box.innerHTML = ngos.map((n) => `
+          <div class="fb-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+              <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                  ${FoodBridgeUI.statusBadge(n.verificationStatus)}
+                  <strong class="fs-6">${e(n.organizationName || n.fullName)}</strong>
+                </div>
+                <div class="small text-secondary mb-2">
+                  Coordinator: <strong>${e(n.fullName)}</strong> (${e(n.email)}) · ${e(n.phone || '—')} · ${e(n.address || '')}, ${e(n.city || '')}
+                </div>
+                <div class="p-3 bg-light border rounded-3 small">
+                  <div><strong>Registration / 80G Number:</strong> <code>${e(n.registrationNumber || 'Not submitted')}</code></div>
+                  <div><strong>Smart Matching Prefs:</strong> ${e(n.preferredCategories || 'Any')} · Capacity: ${n.dailyCapacityServings || 100} servings/day</div>
+                  <div class="mt-1"><strong>Submitted Details:</strong> ${e(n.verificationDetails || 'No details provided.')}</div>
+                </div>
+              </div>
+              <div class="d-flex gap-2">
+                <button type="button" class="btn btn-forest btn-sm rounded-3 dec-btn" data-id="${n.id}" data-status="VERIFIED"><i class="bi bi-patch-check me-1"></i>Verify NGO</button>
+                <button type="button" class="btn btn-outline-danger btn-sm rounded-3 dec-btn" data-id="${n.id}" data-status="REJECTED"><i class="bi bi-x-circle me-1"></i>Reject</button>
+              </div>
+            </div>
+          </div>`).join('');
+
+        box.querySelectorAll('.dec-btn').forEach((b) => b.addEventListener('click', async () => {
+          await FoodBridgeAPI.adminSetVerification(b.dataset.id, b.dataset.status);
+          FoodBridgeAPI.showToast(`NGO verification set to ${b.dataset.status}!`, b.dataset.status === 'VERIFIED' ? 'success' : 'warning');
+          load();
+        }));
+      }
+      load();
+    })();
+  </script>
+</body>
+</html>

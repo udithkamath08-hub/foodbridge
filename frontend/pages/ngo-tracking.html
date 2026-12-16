@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Donation Tracking — FoodBridge</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body>
+  <div id="fb-navbar-mount"></div>
+  <div id="fb-mobile-sidebar-mount"></div>
+
+  <div class="fb-app-shell">
+    <aside class="fb-sidebar" id="fb-sidebar-mount"></aside>
+
+    <main class="fb-main-content">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+          <span class="text-forest fw-bold text-uppercase small">NGO Portal</span>
+          <h1 class="font-display h3 fw-bold mb-1">Real-Time Donation Tracking</h1>
+          <p class="small text-secondary mb-0">Live lifecycle: <code>AVAILABLE → REQUESTED → ACCEPTED → PICKUP_PENDING → PICKED_UP → DELIVERED → COMPLETED</code></p>
+        </div>
+        <button type="button" id="refreshBtn" class="btn btn-outline-secondary btn-sm rounded-3"><i class="bi bi-arrow-clockwise me-1"></i> Refresh Live Status</button>
+      </div>
+
+      <div id="trackingList" class="d-flex flex-column gap-4"></div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      const user = await FoodBridgeAPI.requireRole(['NGO', 'ADMIN']);
+      if (!user) return;
+      FoodBridgeUI.renderNavbar(user, true);
+      FoodBridgeUI.renderRoleSidebar('NGO');
+
+      async function load() {
+        const reqs = await FoodBridgeAPI.myRequests();
+        const box = document.getElementById('trackingList');
+        const e = FoodBridgeAPI.escapeHtml;
+        if (!reqs.length) {
+          box.innerHTML = `<div class="fb-card p-5 text-center text-muted">No donations being tracked yet.</div>`;
+          return;
+        }
+        box.innerHTML = reqs.map((r) => `
+          <div class="fb-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+              <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                  ${FoodBridgeUI.statusBadge(r.trackingStatus)}
+                  <span class="small fw-bold text-forest">Request #${r.id}</span>
+                  <span class="small text-muted">· Updated ${FoodBridgeUI.timeAgo(r.updatedAt)}</span>
+                </div>
+                <h5 class="fw-bold mb-1">${e(r.listingTitle)} <span class="text-forest">(${r.requestedServings} servings)</span></h5>
+                <div class="small text-secondary">
+                  <span class="me-3"><i class="bi bi-shop me-1"></i>${e(r.donorOrganization)}</span>
+                  <span class="me-3"><i class="bi bi-geo-alt me-1"></i>${e(r.pickupAddress)} → ${e(r.dropoffAddress)}</span>
+                  <a href="${FoodBridgeUI.googleMapsDirectionsUrl(r.pickupAddress + ', ' + r.pickupCity, r.dropoffAddress + ', ' + r.dropoffCity)}" target="_blank" rel="noopener" class="text-forest fw-semibold text-decoration-none"><i class="bi bi-map"></i> Route</a>
+                </div>
+              </div>
+              <div class="d-flex align-items-center gap-2">
+                <div class="px-3 py-1.5 rounded-3 bg-light border small">
+                  <span class="text-muted d-block" style="font-size:0.62rem;">QR VERIFICATION CODE</span>
+                  <strong class="font-monospace">${e(r.qrVerificationToken)}</strong>
+                </div>
+                <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 qr-btn" data-id="${r.id}" data-url="${e(r.qrCodeUrl)}" data-title="${e(r.listingTitle)}">
+                  <i class="bi bi-qr-code"></i> Show QR
+                </button>
+              </div>
+            </div>
+            <div class="pt-3 border-top">
+              ${FoodBridgeUI.renderTrackingStepper(r.trackingStatus)}
+            </div>
+          </div>`).join('');
+
+        box.querySelectorAll('.qr-btn').forEach((b) => b.addEventListener('click', () => {
+          FoodBridgeUI.showQrModal(`Handover QR #${b.dataset.id}`, b.dataset.url, b.dataset.title);
+        }));
+      }
+      document.getElementById('refreshBtn').addEventListener('click', load);
+      load();
+    })();
+  </script>
+</body>
+</html>

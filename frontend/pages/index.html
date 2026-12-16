@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FoodBridge — Bridging Food Surplus with Food Needs</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body class="d-flex flex-column min-vh-100">
+  <div id="fb-navbar-mount"></div>
+
+  <!-- Hero Section -->
+  <section class="fb-hero py-5">
+    <div class="container position-relative py-4">
+      <div class="row align-items-center g-5">
+        <div class="col-lg-7">
+          <span class="badge rounded-pill bg-white bg-opacity-10 text-light border border-white border-opacity-25 px-3 py-2 mb-3">
+            <i class="bi bi-leaf-fill text-warning me-1"></i> Sustainable Food Waste Redistribution Platform
+          </span>
+          <h1 class="font-display display-4 fw-bold lh-sm mb-3">
+            Bridging Food Surplus with Food Needs
+          </h1>
+          <p class="lead text-light text-opacity-90 mb-4">
+            FoodBridge connects restaurants, hotels, bakeries, event organizers, and individuals with verified NGOs and volunteer couriers—turning edible surplus into safe, dignified meals while fighting climate waste.
+          </p>
+          <div class="d-flex flex-wrap gap-3">
+            <a id="heroPrimaryCta" href="/pages/register.html" class="btn btn-harvest btn-lg fw-bold px-4 rounded-3 shadow">
+              Get Started <i class="bi bi-arrow-right ms-1"></i>
+            </a>
+            <a href="/pages/marketplace.html" class="btn btn-light btn-lg fw-semibold px-4 rounded-3 text-forest">
+              <i class="bi bi-shop me-1"></i> Explore Available Food
+            </a>
+          </div>
+          <div class="d-flex flex-wrap gap-4 mt-4 small text-light text-opacity-90">
+            <span><i class="bi bi-stars text-warning me-1"></i> Smart NGO Matching</span>
+            <span><i class="bi bi-qr-code-scan text-warning me-1"></i> ZXing QR Verification</span>
+            <span><i class="bi bi-shield-check text-warning me-1"></i> Food Safety First</span>
+          </div>
+        </div>
+
+        <!-- Live Impact Statistics Panel -->
+        <div class="col-lg-5">
+          <div class="rounded-4 p-4 bg-white text-dark shadow-lg">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="text-uppercase small fw-bold text-forest" style="letter-spacing:0.1em;">Live Impact Statistics</span>
+              <span class="badge rounded-pill badge-soft-success"><i class="bi bi-broadcast me-1"></i> Real-Time</span>
+            </div>
+            <div class="row g-3">
+              <div class="col-6">
+                <div class="p-3 rounded-3 bg-cream border">
+                  <div id="statMeals" class="font-display fs-2 fw-bold text-forest">—</div>
+                  <div class="small text-secondary fw-semibold">Est. Meals Served</div>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="p-3 rounded-3 bg-cream border">
+                  <div id="statWeight" class="font-display fs-2 fw-bold text-orange">—</div>
+                  <div class="small text-secondary fw-semibold">Food Redistributed</div>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="p-3 rounded-3 bg-cream border">
+                  <div id="statDonations" class="font-display fs-2 fw-bold text-dark">—</div>
+                  <div class="small text-secondary fw-semibold">Total Donations</div>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="p-3 rounded-3 bg-cream border">
+                  <div id="statDeliveries" class="font-display fs-2 fw-bold text-success">—</div>
+                  <div class="small text-secondary fw-semibold">Completed Deliveries</div>
+                </div>
+              </div>
+            </div>
+            <div id="statNetwork" class="mt-3 p-2.5 rounded-3 bg-forest-soft text-forest small text-center fw-semibold">
+              Loading active partner metrics...
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- How It Works Section -->
+  <section class="py-5">
+    <div class="container py-2">
+      <div class="text-center mb-5">
+        <span class="text-forest fw-bold text-uppercase small" style="letter-spacing:0.12em;">How It Works</span>
+        <h2 class="font-display fw-bold mt-1">Four Seamless Steps from Kitchen to Community</h2>
+      </div>
+      <div class="row g-4">
+        <div class="col-md-6 col-lg-3">
+          <div class="fb-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="badge bg-forest-soft text-forest p-2.5 rounded-3 fs-5"><i class="bi bi-egg-fried"></i></span>
+              <span class="font-display fs-3 fw-bold text-secondary opacity-25">01</span>
+            </div>
+            <h5 class="fw-bold">Donors Post Surplus</h5>
+            <p class="small text-secondary mb-0">Restaurants, hotels, bakeries &amp; events upload food details, photos, ingredients, allergens, prep time, safe deadline, and location.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+          <div class="fb-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="badge bg-warning-subtle text-warning-emphasis p-2.5 rounded-3 fs-5"><i class="bi bi-stars"></i></span>
+              <span class="font-display fs-3 fw-bold text-secondary opacity-25">02</span>
+            </div>
+            <h5 class="fw-bold">Smart NGO Matching</h5>
+            <p class="small text-secondary mb-0">Verified NGOs are automatically matched by city, food category, and capacity—and can claim partial or full servings safely.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+          <div class="fb-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="badge bg-info-subtle text-info-emphasis p-2.5 rounded-3 fs-5"><i class="bi bi-bicycle"></i></span>
+              <span class="font-display fs-3 fw-bold text-secondary opacity-25">03</span>
+            </div>
+            <h5 class="fw-bold">Volunteer Pickup &amp; QR</h5>
+            <p class="small text-secondary mb-0">Volunteers accept or get auto-assigned deliveries, scan the unique ZXing QR code / PIN at pickup, and transport food safely.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-3">
+          <div class="fb-card p-4 h-100">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <span class="badge bg-forest-soft text-forest p-2.5 rounded-3 fs-5"><i class="bi bi-graph-up-arrow"></i></span>
+              <span class="font-display fs-3 fw-bold text-secondary opacity-25">04</span>
+            </div>
+            <h5 class="fw-bold">Track &amp; Measure Impact</h5>
+            <p class="small text-secondary mb-0">NGOs confirm delivery, leave quality ratings, and Admins monitor live food safety, CO₂ saved, and Chart.js impact reports.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features Section -->
+  <section class="py-5 bg-white border-top border-bottom">
+    <div class="container py-2">
+      <div class="text-center mb-5">
+        <span class="text-orange fw-bold text-uppercase small" style="letter-spacing:0.12em;">Platform Features</span>
+        <h2 class="font-display fw-bold mt-1">Built for Speed, Safety &amp; Zero Overbooking</h2>
+      </div>
+      <div class="row g-4 small">
+        <div class="col-md-6 col-lg-4">
+          <div class="p-4 rounded-4 bg-cream border h-100">
+            <i class="bi bi-diagram-3-fill fs-3 text-forest mb-2 d-block"></i>
+            <h6 class="fw-bold">Multi-NGO Food Distribution</h6>
+            <p class="text-secondary mb-0">Split large banquet donations across multiple NGOs with database row-locking so requests never exceed available servings.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="p-4 rounded-4 bg-cream border h-100">
+            <i class="bi bi-qr-code-scan fs-3 text-orange mb-2 d-block"></i>
+            <h6 class="fw-bold">ZXing QR Code Verification</h6>
+            <p class="text-secondary mb-0">Every confirmed donation generates a unique verification QR code and 4-digit PIN for accountable pickup and drop-off.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="p-4 rounded-4 bg-cream border h-100">
+            <i class="bi bi-alarm-fill fs-3 text-forest mb-2 d-block"></i>
+            <h6 class="fw-bold">Freshness &amp; Advisory Expiry Alerts</h6>
+            <p class="text-secondary mb-0">Automated Spring Scheduler notifications alert donors before safe deadlines, paired with mandatory physical food safety inspection.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="p-4 rounded-4 bg-cream border h-100">
+            <i class="bi bi-shield-check fs-3 text-orange mb-2 d-block"></i>
+            <h6 class="fw-bold">Ingredients, Allergens &amp; Storage</h6>
+            <p class="text-secondary mb-0">Every food listing highlights dietary tags, allergens, preparation timestamp, and exact temperature/storage guidance.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="p-4 rounded-4 bg-cream border h-100">
+            <i class="bi bi-geo-alt-fill fs-3 text-forest mb-2 d-block"></i>
+            <h6 class="fw-bold">Real-Time Lifecycle Tracking</h6>
+            <p class="text-secondary mb-0">Track every rescue across Available, Requested, Accepted, Pickup Pending, Picked Up, Delivered, and Completed states.</p>
+          </div>
+        </div>
+        <div class="col-md-6 col-lg-4">
+          <div class="p-4 rounded-4 bg-cream border h-100">
+            <i class="bi bi-bar-chart-fill fs-3 text-orange mb-2 d-block"></i>
+            <h6 class="fw-bold">Chart.js Impact Analytics</h6>
+            <p class="text-secondary mb-0">Monitor total food rescued, completed deliveries, active volunteers, NGO verification status, and CO₂ emissions prevented.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Surplus Preview -->
+  <section class="py-5">
+    <div class="container">
+      <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+        <div>
+          <span class="text-forest fw-bold text-uppercase small" style="letter-spacing:0.12em;">Available Right Now</span>
+          <h2 class="font-display fw-bold mb-0 mt-1">Fresh Surplus Ready for Rescue</h2>
+        </div>
+        <a href="/pages/marketplace.html" class="btn btn-outline-secondary rounded-3 fw-semibold">
+          View All Donations <i class="bi bi-arrow-right ms-1"></i>
+        </a>
+      </div>
+      <div id="previewGrid" class="row g-4">
+        <div class="col-12 text-center py-4 text-muted">Loading live surplus food...</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Donor & NGO Registration Calls to Action -->
+  <section class="py-5 bg-white border-top">
+    <div class="container">
+      <div class="row g-4">
+        <div class="col-lg-6">
+          <div class="p-4 p-md-5 rounded-4 bg-forest text-white h-100 d-flex flex-column justify-content-between shadow-sm">
+            <div>
+              <span class="badge bg-white bg-opacity-25 text-white mb-3">FOR RESTAURANTS, HOTELS, BAKERIES &amp; EVENTS</span>
+              <h3 class="font-display fw-bold mb-2">Have Surplus Food to Share?</h3>
+              <p class="small text-light text-opacity-90 mb-4">
+                List surplus meals in under 60 seconds, notify top-matched verified NGOs automatically, and track your kitchen's sustainability impact.
+              </p>
+            </div>
+            <div>
+              <a href="/pages/register.html?role=DONOR" class="btn btn-harvest px-4 rounded-3 fw-bold">
+                <i class="bi bi-egg-fried me-1"></i> Register as a Food Donor
+              </a>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="p-4 p-md-5 rounded-4 border border-2 border-success bg-forest-soft h-100 d-flex flex-column justify-content-between">
+            <div>
+              <span class="badge bg-forest text-white mb-3">FOR NGOS, SHELTERS &amp; COMMUNITY KITCHENS</span>
+              <h3 class="font-display fw-bold text-dark mb-2">Serving People in Need?</h3>
+              <p class="small text-secondary mb-4">
+                Get verified, receive real-time Smart Match alerts for surplus food near your center, claim exact servings, and track volunteer deliveries live.
+              </p>
+            </div>
+            <div>
+              <a href="/pages/register.html?role=NGO" class="btn btn-forest px-4 rounded-3 fw-bold">
+                <i class="bi bi-heart-pulse me-1"></i> Register as an NGO / Shelter
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="fb-footer-mount"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      const user = await FoodBridgeAPI.refreshUser();
+      FoodBridgeUI.renderNavbar(user, false);
+      FoodBridgeUI.renderFooter();
+
+      if (user) {
+        const cta = document.getElementById('heroPrimaryCta');
+        cta.href = FoodBridgeAPI.roleDashboardUrl(user.role);
+        cta.innerHTML = `Open My ${user.role} Portal <i class="bi bi-arrow-right ms-1"></i>`;
+      }
+
+      try {
+        const stats = await FoodBridgeAPI.publicStats();
+        document.getElementById('statMeals').textContent = stats.totalMealsRescued.toLocaleString();
+        document.getElementById('statWeight').textContent = `${stats.totalFoodWeightKg} kg`;
+        document.getElementById('statDonations').textContent = stats.totalListings;
+        document.getElementById('statDeliveries').textContent = stats.completedDeliveries;
+        document.getElementById('statNetwork').innerHTML =
+          `<strong>${stats.totalNgos}</strong> Registered NGOs &nbsp;·&nbsp; <strong>${stats.activeVolunteers}</strong> Active Volunteers &nbsp;·&nbsp; <strong>${stats.co2PreventedKg} kg</strong> CO₂e Saved`;
+      } catch {}
+
+      try {
+        const list = await FoodBridgeAPI.browseListings();
+        const e = FoodBridgeAPI.escapeHtml;
+        const grid = document.getElementById('previewGrid');
+        if (!list.length) {
+          grid.innerHTML = `<div class="col-12 text-center text-muted py-4">No active surplus listings right now.</div>`;
+          return;
+        }
+        grid.innerHTML = list.slice(0, 3).map((item) => `
+          <div class="col-md-6 col-lg-4">
+            <div class="fb-card overflow-hidden h-100 d-flex flex-column">
+              <div class="position-relative">
+                <img src="${e(item.imageUrl || FoodBridgeUI.FALLBACK_FOOD_IMG)}" onerror="this.src='${FoodBridgeUI.FALLBACK_FOOD_IMG}'" class="fb-food-img" alt="${e(item.title)}" />
+                <div class="position-absolute top-0 start-0 p-2 d-flex gap-1">
+                  <span class="badge bg-white text-dark shadow-sm">${FoodBridgeUI.CATEGORY_LABELS[item.category] || item.category}</span>
+                  <span class="badge bg-forest">${FoodBridgeUI.DIETARY_LABELS[item.dietaryType] || item.dietaryType}</span>
+                </div>
+                <div class="position-absolute bottom-0 start-0 p-2">${FoodBridgeUI.expiryBadge(item.expiresAt)}</div>
+              </div>
+              <div class="p-3.5 d-flex flex-column flex-grow-1">
+                <div class="small fw-bold text-forest">${e(item.donorOrganization)} ${item.donorVerified ? '<i class="bi bi-patch-check-fill"></i>' : ''}</div>
+                <h6 class="fw-bold mt-1 mb-1">${e(item.title)}</h6>
+                <p class="small text-secondary mb-3">${e(item.description).slice(0, 95)}...</p>
+                <div class="mt-auto pt-2 border-top d-flex justify-content-between align-items-center small">
+                  <span class="fw-bold text-dark"><i class="bi bi-people text-forest me-1"></i>${item.remainingServings}/${item.totalServings} servings</span>
+                  <a href="/pages/donation-details.html?id=${item.id}" class="btn btn-forest btn-sm rounded-3">View Details</a>
+                </div>
+              </div>
+            </div>
+          </div>`).join('');
+      } catch {}
+    })();
+  </script>
+</body>
+</html>

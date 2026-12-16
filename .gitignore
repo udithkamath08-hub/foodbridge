@@ -1,0 +1,28 @@
+# Maven build artifacts
+target/
+backend/target/
+*.jar
+*.war
+*.ear
+
+# Local H2 database & runtime upload storage
+data/
+backend/data/
+uploads/
+backend/uploads/
+*.mv.db
+*.trace.db
+
+# Environment secrets & logs
+.env
+.env.*
+*.log
+
+# IDE & OS files
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+.DS_Store
+Thumbs.db

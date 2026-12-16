@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Donor Dashboard — FoodBridge</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body>
+  <div id="fb-navbar-mount"></div>
+  <div id="fb-mobile-sidebar-mount"></div>
+
+  <div class="fb-app-shell">
+    <aside class="fb-sidebar" id="fb-sidebar-mount"></aside>
+
+    <main class="fb-main-content">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+          <span class="text-forest fw-bold text-uppercase small" id="donorOrgTag">Donor Portal</span>
+          <h1 class="font-display h3 fw-bold mb-0">Donor Dashboard</h1>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="/pages/donor-donations.html" class="btn btn-outline-secondary btn-sm rounded-3">My Donations</a>
+          <a href="/pages/donor-add-donation.html" class="btn btn-forest btn-sm rounded-3 px-3">
+            <i class="bi bi-plus-lg me-1"></i> Add Food Donation
+          </a>
+        </div>
+      </div>
+
+      <!-- KPIs -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-xl-3"><div class="fb-kpi-card"><div class="small text-muted fw-semibold">Servings Shared</div><div id="kpiShared" class="font-display fs-2 fw-bold text-forest mt-1">0</div></div></div>
+        <div class="col-6 col-xl-3"><div class="fb-kpi-card"><div class="small text-muted fw-semibold">Active Donations</div><div id="kpiActive" class="font-display fs-2 fw-bold mt-1">0</div></div></div>
+        <div class="col-6 col-xl-3"><div class="fb-kpi-card"><div class="small text-muted fw-semibold">Pending NGO Requests</div><div id="kpiPending" class="font-display fs-2 fw-bold text-warning mt-1">0</div></div></div>
+        <div class="col-6 col-xl-3"><div class="fb-kpi-card"><div class="small text-muted fw-semibold">Completed Handovers</div><div id="kpiDone" class="font-display fs-2 fw-bold text-success mt-1">0</div></div></div>
+      </div>
+
+      <h5 class="fw-bold mb-3">Incoming NGO Requests</h5>
+      <div id="requestsList" class="d-flex flex-column gap-3 mb-4"></div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      const user = await FoodBridgeAPI.requireRole(['DONOR', 'ADMIN']);
+      if (!user) return;
+      FoodBridgeUI.renderNavbar(user, true);
+      FoodBridgeUI.renderRoleSidebar('DONOR');
+      document.getElementById('donorOrgTag').textContent = `Donor Portal · ${user.organizationName || user.fullName}`;
+
+      async function load() {
+        const [listings, incoming] = await Promise.all([FoodBridgeAPI.myListings(), FoodBridgeAPI.incomingRequests()]);
+        document.getElementById('kpiShared').textContent = listings.reduce((a, l) => a + (l.totalServings - l.remainingServings), 0);
+        document.getElementById('kpiActive').textContent = listings.filter((l) => ['AVAILABLE', 'PARTIALLY_CLAIMED'].includes(l.status)).length;
+        document.getElementById('kpiPending').textContent = incoming.filter((r) => r.status === 'PENDING').length;
+        document.getElementById('kpiDone').textContent = incoming.filter((r) => ['DELIVERED', 'COMPLETED'].includes(r.status)).length;
+
+        const box = document.getElementById('requestsList');
+        const e = FoodBridgeAPI.escapeHtml;
+        if (!incoming.length) {
+          box.innerHTML = `<div class="fb-card p-5 text-center text-muted">No NGO requests yet. <a href="/pages/donor-add-donation.html" class="fw-bold text-forest">Add a Food Donation</a> to get Smart NGO Matches!</div>`;
+          return;
+        }
+        box.innerHTML = incoming.map((r) => `
+          <div class="fb-card p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+              <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  ${FoodBridgeUI.statusBadge(r.trackingStatus)}
+                  <strong class="small">${e(r.ngoOrganization)} ${r.ngoVerified ? '<i class="bi bi-patch-check-fill text-success"></i>' : ''}</strong>
+                  <span class="small text-muted">· ${FoodBridgeUI.timeAgo(r.createdAt)}</span>
+                </div>
+                <h6 class="fw-bold mb-1">
+                  <a href="/pages/donation-details.html?id=${r.listingId}" class="text-dark text-decoration-none">${e(r.listingTitle)}</a>
+                  <span class="text-forest">(${r.requestedServings} servings)</span>
+                </h6>
+                <div class="small text-secondary">
+                  <span class="me-3"><i class="bi bi-truck me-1"></i>${r.needsVolunteer ? 'Volunteer Delivery' : 'NGO Self-Pickup'}</span>
+                  <span class="me-3"><i class="bi bi-geo-alt me-1"></i>${e(r.dropoffAddress)}</span>
+                  ${r.ngoPhone ? `<span><i class="bi bi-telephone me-1"></i>${e(r.ngoPhone)}</span>` : ''}
+                </div>
+                ${r.notes ? `<div class="small fst-italic text-muted mt-2 bg-light p-2 rounded-3">"${e(r.notes)}"</div>` : ''}
+              </div>
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                ${r.handoverCode && !['PENDING', 'REJECTED', 'CANCELLED'].includes(r.status) ? `
+                  <div class="px-3 py-1.5 rounded-3 bg-warning-subtle border small">
+                    <span class="text-muted d-block" style="font-size:0.62rem;">HANDOVER PIN</span>
+                    <strong class="font-monospace fs-6">${e(r.handoverCode)}</strong>
+                  </div>
+                  <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 qr-btn" data-id="${r.id}" data-url="${e(r.qrCodeUrl)}" data-title="${e(r.listingTitle)}">
+                    <i class="bi bi-qr-code me-1"></i> QR
+                  </button>` : ''}
+                ${r.status === 'PENDING' ? `
+                  <button type="button" class="btn btn-forest btn-sm rounded-3 approve-btn" data-id="${r.id}"><i class="bi bi-check2 me-1"></i>Accept</button>
+                  <button type="button" class="btn btn-outline-danger btn-sm rounded-3 reject-btn" data-id="${r.id}"><i class="bi bi-x-lg me-1"></i>Decline</button>` : ''}
+                ${r.status === 'APPROVED' && !r.needsVolunteer ? `
+                  <button type="button" class="btn btn-harvest btn-sm rounded-3 confirm-btn" data-id="${r.id}">Confirm Handover</button>` : ''}
+              </div>
+            </div>
+          </div>`).join('');
+
+        box.querySelectorAll('.approve-btn').forEach((b) => b.addEventListener('click', async () => {
+          await FoodBridgeAPI.approveRequest(b.dataset.id);
+          FoodBridgeAPI.showToast('Request accepted! Handover QR & PIN generated.', 'success');
+          load();
+        }));
+        box.querySelectorAll('.reject-btn').forEach((b) => b.addEventListener('click', async () => {
+          await FoodBridgeAPI.rejectRequest(b.dataset.id);
+          FoodBridgeAPI.showToast('Request declined and servings restored.', 'warning');
+          load();
+        }));
+        box.querySelectorAll('.confirm-btn').forEach((b) => b.addEventListener('click', async () => {
+          await FoodBridgeAPI.confirmReceipt(b.dataset.id);
+          FoodBridgeAPI.showToast('Self-pickup handover confirmed!', 'success');
+          load();
+        }));
+        box.querySelectorAll('.qr-btn').forEach((b) => b.addEventListener('click', () => {
+          FoodBridgeUI.showQrModal(`Handover QR #${b.dataset.id}`, b.dataset.url, b.dataset.title);
+        }));
+      }
+      load();
+    })();
+  </script>
+</body>
+</html>

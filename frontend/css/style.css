@@ -1,0 +1,200 @@
+/* FoodBridge Sustainability Design System
+ * Primary: Green (#15803D / #16A34A)
+ * Secondary: White (#FFFFFF)
+ * Accent: Orange (#F97316 / #EA580C)
+ * Background: Light Grey (#F3F4F6)
+ */
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --fb-forest: #15803d;
+  --fb-forest-dark: #166534;
+  --fb-forest-soft: #dcfce7;
+  --fb-harvest: #f97316;
+  --fb-harvest-dark: #ea580c;
+  --fb-cream: #f3f4f6;
+  --fb-white: #ffffff;
+  --fb-ink: #111827;
+  --fb-muted: #4b5563;
+  --fb-border: #e5e7eb;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background-color: var(--fb-cream);
+  color: var(--fb-ink);
+  min-height: 100vh;
+}
+
+.font-display {
+  font-family: 'Fraunces', Georgia, serif;
+}
+
+/* Primary Green & Accent Orange buttons */
+.btn-forest {
+  background-color: var(--fb-forest);
+  border-color: var(--fb-forest);
+  color: #fff;
+  font-weight: 600;
+}
+.btn-forest:hover, .btn-forest:focus {
+  background-color: var(--fb-forest-dark);
+  border-color: var(--fb-forest-dark);
+  color: #fff;
+}
+
+.btn-harvest {
+  background-color: var(--fb-harvest);
+  border-color: var(--fb-harvest);
+  color: #fff;
+  font-weight: 600;
+}
+.btn-harvest:hover, .btn-harvest:focus {
+  background-color: var(--fb-harvest-dark);
+  border-color: var(--fb-harvest-dark);
+  color: #fff;
+}
+
+.text-forest { color: var(--fb-forest) !important; }
+.text-orange { color: var(--fb-harvest) !important; }
+.bg-forest { background-color: var(--fb-forest) !important; }
+.bg-forest-soft { background-color: var(--fb-forest-soft) !important; }
+.bg-cream { background-color: var(--fb-cream) !important; }
+
+/* Navbar */
+.fb-navbar {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--fb-border);
+  z-index: 1030;
+}
+
+.fb-brand-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.15rem;
+}
+
+/* Dashboard shell with shared sidebar */
+.fb-app-shell {
+  display: flex;
+  min-height: calc(100vh - 65px);
+}
+
+.fb-sidebar {
+  width: 260px;
+  background: var(--fb-white);
+  border-right: 1px solid var(--fb-border);
+  flex-shrink: 0;
+  padding: 1.25rem 0.9rem;
+}
+
+.fb-sidebar .nav-link {
+  color: #374151;
+  font-weight: 600;
+  font-size: 0.875rem;
+  border-radius: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  margin-bottom: 0.25rem;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  transition: all 0.15s ease;
+}
+
+.fb-sidebar .nav-link:hover {
+  background-color: #f3f4f6;
+  color: var(--fb-forest);
+}
+
+.fb-sidebar .nav-link.active {
+  background-color: var(--fb-forest);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(21, 128, 61, 0.25);
+}
+
+.fb-main-content {
+  flex: 1;
+  min-width: 0;
+  padding: 1.75rem;
+}
+
+@media (max-width: 991.98px) {
+  .fb-sidebar { display: none; }
+  .fb-main-content { padding: 1.15rem; }
+}
+
+/* Cards & KPIs */
+.fb-card {
+  background: var(--fb-white);
+  border: 1px solid var(--fb-border);
+  border-radius: 1rem;
+  box-shadow: 0 1px 3px rgba(17, 24, 39, 0.05);
+}
+
+.fb-kpi-card {
+  background: var(--fb-white);
+  border: 1px solid var(--fb-border);
+  border-radius: 1rem;
+  padding: 1.15rem 1.25rem;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fb-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(17, 24, 39, 0.08);
+}
+
+.fb-food-img {
+  height: 190px;
+  width: 100%;
+  object-fit: cover;
+}
+
+/* Sustainability Hero Banner */
+.fb-hero {
+  background: linear-gradient(135deg, #14532d 0%, #15803d 55%, #166534 100%);
+  color: #fff;
+  position: relative;
+  overflow: hidden;
+}
+
+.fb-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 18% 25%, rgba(74, 222, 128, 0.22), transparent 45%),
+              radial-gradient(circle at 85% 75%, rgba(249, 115, 22, 0.24), transparent 42%);
+  pointer-events: none;
+}
+
+/* Tracking Stepper */
+.fb-step-bar {
+  height: 7px;
+  border-radius: 99px;
+  background: #e5e7eb;
+}
+.fb-step-bar.done {
+  background: var(--fb-forest);
+}
+
+/* Notification dropdown */
+.fb-notif-menu {
+  width: 340px;
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+/* Status pills */
+.badge-soft-success   { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+.badge-soft-warning   { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
+.badge-soft-info      { background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc; }
+.badge-soft-danger    { background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; }
+.badge-soft-secondary { background: #f3f4f6; color: #4b5563; border: 1px solid #d1d5db; }
+.badge-soft-primary   { background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; }

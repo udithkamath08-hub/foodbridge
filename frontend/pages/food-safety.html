@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Food Safety Guidelines — FoodBridge</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body class="d-flex flex-column min-vh-100">
+  <div id="fb-navbar-mount"></div>
+
+  <section class="fb-hero py-5">
+    <div class="container position-relative py-3">
+      <span class="badge rounded-pill bg-warning text-dark px-3 py-2 mb-3 fw-bold">
+        <i class="bi bi-shield-exclamation me-1"></i> Mandatory Food Safety Standards
+      </span>
+      <h1 class="font-display display-5 fw-bold mb-2">Food Safety &amp; Handling Guidelines</h1>
+      <p class="lead text-light text-opacity-75 col-lg-8 mb-0">
+        Every donor, volunteer, and NGO must uphold rigorous hygiene, temperature, and allergen practices to ensure redistributed food is safe and dignified.
+      </p>
+    </div>
+  </section>
+
+  <main class="container py-5 flex-grow-1">
+    <div class="alert alert-warning border-warning rounded-4 p-4 mb-4 d-flex gap-3 align-items-start">
+      <i class="bi bi-exclamation-triangle-fill fs-3 text-warning-emphasis"></i>
+      <div>
+        <h6 class="fw-bold mb-1">Important Policy: Never Rely Solely on Automated Timers</h6>
+        <p class="small mb-0">
+          FoodBridge tracks preparation timestamps and safe consumption deadlines and sends automated expiry alerts—but <strong>countdown timers are advisory only</strong>. Donors, volunteers, and NGO coordinators must ALWAYS conduct a physical sensory check (temperature, aroma, texture, intact sealed packaging) before accepting or serving any food. When in doubt, discard safely.
+        </p>
+      </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+      <div class="col-md-6 col-lg-3">
+        <div class="fb-card p-4 h-100">
+          <i class="bi bi-thermometer-high fs-2 text-danger mb-2 d-block"></i>
+          <h6 class="fw-bold">Hot Food (&ge; 60°C)</h6>
+          <p class="small text-secondary mb-0">Cooked meals must be held hot above 60°C or rapidly chilled below 5°C within 2 hours of cooking to avoid the bacterial danger zone (5°C–60°C).</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="fb-card p-4 h-100">
+          <i class="bi bi-thermometer-snow fs-2 text-info mb-2 d-block"></i>
+          <h6 class="fw-bold">Chilled &amp; Dairy (&le; 4°C)</h6>
+          <p class="small text-secondary mb-0">Dairy, cut fruits, and chilled wraps require continuous refrigeration and insulated thermal transport bags with ice packs during transit.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="fb-card p-4 h-100">
+          <i class="bi bi-tags-fill fs-2 text-warning mb-2 d-block"></i>
+          <h6 class="fw-bold">Allergen &amp; Ingredient Labeling</h6>
+          <p class="small text-secondary mb-0">All listings must clearly declare major allergens (dairy, nuts, peanuts, gluten/wheat, soy, eggs, sesame) and primary ingredients.</p>
+        </div>
+      </div>
+      <div class="col-md-6 col-lg-3">
+        <div class="fb-card p-4 h-100">
+          <i class="bi bi-box2-heart fs-2 text-forest mb-2 d-block"></i>
+          <h6 class="fw-bold">Sealed Untouched Food Only</h6>
+          <p class="small text-secondary mb-0">Only unserved kitchen surplus packed in clean, sealed food-grade trays or cartons is eligible. Plate leftovers are strictly prohibited.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="fb-card p-4">
+      <h5 class="font-display fw-bold mb-3">Role-by-Role Handover Checklist</h5>
+      <div class="row g-4 small">
+        <div class="col-md-4">
+          <h6 class="fw-bold text-forest"><i class="bi bi-1-circle me-1"></i> Donors</h6>
+          <ul class="text-secondary ps-3 mb-0">
+            <li>Log exact preparation time and safe deadline.</li>
+            <li>Pack in leak-proof, sealed food-grade containers.</li>
+            <li>Disclose all ingredients and allergens accurately.</li>
+            <li>Verify Volunteer QR / PIN before releasing food.</li>
+          </ul>
+        </div>
+        <div class="col-md-4">
+          <h6 class="fw-bold text-forest"><i class="bi bi-2-circle me-1"></i> Volunteers</h6>
+          <ul class="text-secondary ps-3 mb-0">
+            <li>Use clean insulated thermal bags or crates.</li>
+            <li>Keep hot and cold food physically separated.</li>
+            <li>Verify pickup QR/PIN and deliver directly without detours.</li>
+            <li>Refuse compromised or leaking containers immediately.</li>
+          </ul>
+        </div>
+        <div class="col-md-4">
+          <h6 class="fw-bold text-forest"><i class="bi bi-3-circle me-1"></i> NGOs &amp; Shelters</h6>
+          <ul class="text-secondary ps-3 mb-0">
+            <li>Physically inspect temperature &amp; packaging upon arrival.</li>
+            <li>Confirm receipt &amp; submit quality rating on FoodBridge.</li>
+            <li>Serve promptly or reheat cooked meals to &ge; 74°C.</li>
+            <li>Flag any safety concern immediately via Complaints.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="fb-footer-mount"></div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      const user = await FoodBridgeAPI.refreshUser();
+      FoodBridgeUI.renderNavbar(user, false);
+      FoodBridgeUI.renderFooter();
+    })();
+  </script>
+</body>
+</html>

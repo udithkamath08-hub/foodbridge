@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Food Marketplace — FoodBridge</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body>
+  <div id="fb-navbar-mount"></div>
+
+  <main class="container py-4 py-lg-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-3 mb-4">
+      <div>
+        <span class="text-forest fw-bold text-uppercase small" style="letter-spacing:0.1em;">
+          <i class="bi bi-broadcast me-1"></i> Real-Time Surplus Feed
+        </span>
+        <h1 class="font-display fw-bold h2 mb-1">Discover Nearby Surplus Food</h1>
+        <p class="small text-secondary mb-0">Sorted by earliest safe consumption deadline so urgent food is rescued first.</p>
+      </div>
+      <button type="button" id="refreshBtn" class="btn btn-outline-secondary btn-sm rounded-3 fw-semibold">
+        <i class="bi bi-arrow-clockwise me-1"></i> Refresh
+      </button>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="fb-card p-3 p-md-4 mb-4">
+      <div class="row g-2.5">
+        <div class="col-md-5">
+          <div class="input-group">
+            <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+            <input type="text" id="filterQuery" class="form-control" placeholder="Search food, restaurant, bakery, area..." />
+          </div>
+        </div>
+        <div class="col-md-3">
+          <select id="filterCategory" class="form-select">
+            <option value="">All Categories</option>
+            <option value="COOKED_MEALS">Cooked Meals</option>
+            <option value="BAKERY">Bakery &amp; Breads</option>
+            <option value="PRODUCE">Fresh Produce</option>
+            <option value="DAIRY">Dairy &amp; Chilled</option>
+            <option value="PACKAGED">Packaged Goods</option>
+            <option value="BEVERAGES">Beverages</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <select id="filterDietary" class="form-select">
+            <option value="">All Dietary</option>
+            <option value="VEGETARIAN">Vegetarian</option>
+            <option value="VEGAN">Vegan</option>
+            <option value="NON_VEG">Non-Veg</option>
+            <option value="HALAL">Halal</option>
+            <option value="GLUTEN_FREE">Gluten-Free</option>
+          </select>
+        </div>
+        <div class="col-md-2">
+          <input type="text" id="filterCity" class="form-control" placeholder="City..." />
+        </div>
+      </div>
+    </div>
+
+    <!-- Listings Grid -->
+    <div id="listingsGrid" class="row g-4">
+      <div class="col-12 text-center py-5 text-muted">Loading available donations...</div>
+    </div>
+  </main>
+
+  <!-- NGO Request Food Modal -->
+  <div class="modal fade" id="requestModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content rounded-4 border-0 shadow">
+        <div class="modal-header bg-cream border-bottom">
+          <div>
+            <h5 class="modal-title font-display fw-bold mb-0">Request Surplus Food</h5>
+            <small id="reqModalSubtitle" class="text-muted"></small>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="requestForm">
+          <div class="modal-body p-4">
+            <input type="hidden" id="reqListingId" />
+            <div class="alert alert-success py-2 px-3 small d-flex justify-content-between align-items-center mb-3">
+              <span id="reqDonorInfo" class="fw-semibold"></span>
+              <span id="reqRemainingBadge" class="badge text-bg-success"></span>
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Quantity / Servings Needed *</label>
+              <input type="number" id="reqServings" class="form-control rounded-3" min="1" required />
+            </div>
+            <div class="mb-3">
+              <label class="form-label small fw-bold">Delivery Mode</label>
+              <select id="reqNeedsVol" class="form-select rounded-3">
+                <option value="true">Request Volunteer Courier Delivery</option>
+                <option value="false">NGO Self-Pickup directly from Donor</option>
+              </select>
+            </div>
+            <div class="row g-2 mb-3">
+              <div class="col-8">
+                <label class="form-label small fw-bold">Shelter / Drop-off Address *</label>
+                <input type="text" id="reqDropoffAddr" class="form-control rounded-3" required />
+              </div>
+              <div class="col-4">
+                <label class="form-label small fw-bold">City</label>
+                <input type="text" id="reqDropoffCity" class="form-control rounded-3" />
+              </div>
+            </div>
+            <div>
+              <label class="form-label small fw-bold">Notes for Donor &amp; Volunteer</label>
+              <textarea id="reqNotes" rows="2" class="form-control rounded-3" placeholder="e.g., Dinner service at 8 PM, ask for shelter coordinator..."></textarea>
+            </div>
+          </div>
+          <div class="modal-footer border-top">
+            <button type="button" class="btn btn-outline-secondary rounded-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" id="reqSubmitBtn" class="btn btn-forest rounded-3">Submit Food Request</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      const user = await FoodBridgeAPI.refreshUser();
+      FoodBridgeUI.renderNavbar(user, false);
+
+      let currentItems = [];
+      let reqModal = null;
+
+      async function loadFeed() {
+        const params = {
+          q: document.getElementById('filterQuery').value.trim(),
+          category: document.getElementById('filterCategory').value,
+          dietaryType: document.getElementById('filterDietary').value,
+          city: document.getElementById('filterCity').value.trim(),
+        };
+        const items = await FoodBridgeAPI.browseListings(params);
+        currentItems = items || [];
+        renderGrid();
+      }
+
+      function renderGrid() {
+        const grid = document.getElementById('listingsGrid');
+        const e = FoodBridgeAPI.escapeHtml;
+        if (!currentItems.length) {
+          grid.innerHTML = `
+            <div class="col-12">
+              <div class="fb-card p-5 text-center">
+                <h5 class="font-display fw-bold">No matching surplus food found</h5>
+                <p class="small text-muted mb-0">Try adjusting your search or filters.</p>
+              </div>
+            </div>`;
+          return;
+        }
+        grid.innerHTML = currentItems.map((item) => {
+          const pctLeft = Math.max(8, Math.round((item.remainingServings / Math.max(1, item.totalServings)) * 100));
+          const mapHref = FoodBridgeUI.googleMapsUrl(item.pickupAddress, item.city);
+          return `
+            <div class="col-md-6 col-lg-4">
+              <div class="fb-card overflow-hidden h-100 d-flex flex-column">
+                <div class="position-relative">
+                  <img src="${e(item.imageUrl || FoodBridgeUI.FALLBACK_FOOD_IMG)}" onerror="this.src='${FoodBridgeUI.FALLBACK_FOOD_IMG}'" class="fb-food-img" alt="${e(item.title)}" />
+                  <div class="position-absolute top-0 start-0 p-2 d-flex flex-wrap gap-1">
+                    <span class="badge bg-white text-dark shadow-sm">${FoodBridgeUI.CATEGORY_LABELS[item.category] || item.category}</span>
+                    <span class="badge bg-forest">${FoodBridgeUI.DIETARY_LABELS[item.dietaryType] || item.dietaryType}</span>
+                  </div>
+                  <div class="position-absolute bottom-0 start-0 end-0 p-2 d-flex justify-content-between align-items-center">
+                    ${FoodBridgeUI.expiryBadge(item.expiresAt)}
+                    ${FoodBridgeUI.statusBadge(item.status)}
+                  </div>
+                </div>
+                <div class="p-3.5 d-flex flex-column flex-grow-1">
+                  <div class="small fw-bold text-forest">${e(item.donorOrganization)} ${item.donorVerified ? '<i class="bi bi-patch-check-fill"></i>' : ''}</div>
+                  <h6 class="fw-bold mt-1 mb-1">${e(item.title)}</h6>
+                  <p class="small text-secondary mb-3">${e(item.description)}</p>
+
+                  <div class="bg-light border rounded-3 p-2.5 mb-3 small">
+                    <div class="d-flex justify-content-between fw-semibold mb-1">
+                      <span><i class="bi bi-people text-forest me-1"></i>${item.remainingServings} / ${item.totalServings} servings</span>
+                      <span class="text-muted">~${item.estimatedWeightKg} kg</span>
+                    </div>
+                    <div class="progress" style="height:6px;">
+                      <div class="progress-bar bg-success" style="width:${pctLeft}%"></div>
+                    </div>
+                  </div>
+
+                  <div class="small text-secondary mb-3 d-flex flex-column gap-1">
+                    <div><i class="bi bi-fire text-warning me-1"></i> Prepared: <strong>${FoodBridgeUI.formatDateTime(item.preparedAt)}</strong></div>
+                    <div><i class="bi bi-hourglass-split text-danger me-1"></i> Safe until: <strong>${FoodBridgeUI.formatDateTime(item.expiresAt)}</strong></div>
+                    <div><i class="bi bi-snow text-info me-1"></i> Storage: ${e(item.storageNotes || 'Sealed containers')}</div>
+                    <div><i class="bi bi-exclamation-circle text-danger me-1"></i> Allergens: <strong>${e(item.allergens || 'None')}</strong></div>
+                    <div>
+                      <i class="bi bi-geo-alt text-forest me-1"></i> ${e(item.pickupAddress)}, <strong>${e(item.city)}</strong>
+                      <a href="${mapHref}" target="_blank" rel="noopener" class="ms-1 text-forest text-decoration-none fw-semibold"><i class="bi bi-map"></i> Map</a>
+                    </div>
+                  </div>
+
+                  <div class="mt-auto pt-2 border-top d-flex gap-2">
+                    <button type="button" class="btn btn-forest btn-sm flex-grow-1 rounded-3 claim-btn" data-id="${item.id}">
+                      ${!user ? 'Sign in to Claim' : (user.role === 'NGO' || user.role === 'ADMIN') ? 'Request Food' : 'NGO Claim Only'}
+                    </button>
+                    <a href="/pages/donation-details.html?id=${item.id}" class="btn btn-outline-secondary btn-sm rounded-3" title="Donation Details &amp; Smart Matches">
+                      Details
+                    </a>
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 qr-btn" data-id="${item.id}" title="View Donation QR Code">
+                      <i class="bi bi-qr-code"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        document.querySelectorAll('.qr-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const it = currentItems.find((x) => x.id === Number(btn.dataset.id));
+            if (it) FoodBridgeUI.showQrModal(`Donation #${it.id} QR`, it.qrCodeUrl, `${it.title} — ${it.donorOrganization}`);
+          });
+        });
+
+        document.querySelectorAll('.claim-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!user) {
+              window.location.href = '/pages/login.html';
+              return;
+            }
+            if (user.role !== 'NGO' && user.role !== 'ADMIN') {
+              FoodBridgeAPI.showToast('Please sign in with an NGO account to request surplus food.', 'warning');
+              return;
+            }
+            const it = currentItems.find((x) => x.id === Number(btn.dataset.id));
+            if (!it) return;
+            document.getElementById('reqListingId').value = it.id;
+            document.getElementById('reqModalSubtitle').textContent = it.title;
+            document.getElementById('reqDonorInfo').textContent = it.donorOrganization;
+            document.getElementById('reqRemainingBadge').textContent = `${it.remainingServings} servings left`;
+            const srvInput = document.getElementById('reqServings');
+            srvInput.max = it.remainingServings;
+            srvInput.value = Math.min(30, it.remainingServings);
+            document.getElementById('reqDropoffAddr').value = user.address || '';
+            document.getElementById('reqDropoffCity').value = user.city || it.city || 'Bengaluru';
+            document.getElementById('reqNotes').value = '';
+            reqModal = reqModal || new bootstrap.Modal(document.getElementById('requestModal'));
+            reqModal.show();
+          });
+        });
+      }
+
+      document.getElementById('requestForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('reqSubmitBtn');
+        btn.disabled = true;
+        try {
+          await FoodBridgeAPI.createRequest({
+            listingId: Number(document.getElementById('reqListingId').value),
+            requestedServings: Number(document.getElementById('reqServings').value),
+            needsVolunteer: document.getElementById('reqNeedsVol').value === 'true',
+            dropoffAddress: document.getElementById('reqDropoffAddr').value.trim(),
+            dropoffCity: document.getElementById('reqDropoffCity').value.trim(),
+            notes: document.getElementById('reqNotes').value.trim(),
+          });
+          reqModal.hide();
+          FoodBridgeAPI.showToast('Food request submitted! Track approval & QR code in NGO Console.', 'success');
+          loadFeed();
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      ['filterQuery', 'filterCategory', 'filterDietary', 'filterCity'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', loadFeed);
+        document.getElementById(id).addEventListener('change', loadFeed);
+      });
+      document.getElementById('refreshBtn').addEventListener('click', loadFeed);
+
+      loadFeed();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NGO Profile &amp; Verification — FoodBridge</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body>
+  <div id="fb-navbar-mount"></div>
+  <div id="fb-mobile-sidebar-mount"></div>
+
+  <div class="fb-app-shell">
+    <aside class="fb-sidebar" id="fb-sidebar-mount"></aside>
+
+    <main class="fb-main-content">
+      <div class="mb-4">
+        <span class="text-forest fw-bold text-uppercase small">NGO Portal</span>
+        <h1 class="font-display h3 fw-bold mb-0">Profile, Verification &amp; Smart Matching Preferences</h1>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-lg-7">
+          <div class="fb-card p-4">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h5 class="font-display fw-bold mb-0">Organization Profile &amp; Verification</h5>
+              <span id="verBadge"></span>
+            </div>
+            <form id="ngoProfileForm" class="row g-3">
+              <div class="col-md-6"><label class="form-label small fw-bold">Coordinator Name</label><input type="text" id="npName" class="form-control rounded-3" required /></div>
+              <div class="col-md-6"><label class="form-label small fw-bold">NGO / Shelter Name</label><input type="text" id="npOrg" class="form-control rounded-3" required /></div>
+              <div class="col-md-6"><label class="form-label small fw-bold">NGO Registration / 80G Number</label><input type="text" id="npRegNo" class="form-control rounded-3" /></div>
+              <div class="col-md-6"><label class="form-label small fw-bold">Phone</label><input type="text" id="npPhone" class="form-control rounded-3" /></div>
+              <div class="col-md-8"><label class="form-label small fw-bold">Shelter Address</label><input type="text" id="npAddr" class="form-control rounded-3" /></div>
+              <div class="col-md-4"><label class="form-label small fw-bold">City</label><input type="text" id="npCity" class="form-control rounded-3" /></div>
+
+              <!-- Smart Matching Preferences -->
+              <div class="col-md-6">
+                <label class="form-label small fw-bold">Preferred Food Categories (Smart Matching)</label>
+                <input type="text" id="npPrefs" class="form-control rounded-3" placeholder="COOKED_MEALS,BAKERY,PRODUCE" />
+                <div class="form-text small">Comma-separated: COOKED_MEALS, BAKERY, PRODUCE, DAIRY, PACKAGED, BEVERAGES</div>
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-bold">Daily Capacity (Servings)</label>
+                <input type="number" id="npCap" class="form-control rounded-3" min="10" />
+              </div>
+              <div class="col-md-3">
+                <label class="form-label small fw-bold">Accepting Food?</label>
+                <select id="npAccept" class="form-select rounded-3">
+                  <option value="true">Yes (Active)</option>
+                  <option value="false">Paused</option>
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label small fw-bold">Verification Notes &amp; Beneficiary Mission</label>
+                <textarea id="npVerDetails" rows="3" class="form-control rounded-3"></textarea>
+              </div>
+              <div class="col-12"><button type="submit" class="btn btn-forest rounded-3">Save Profile &amp; Preferences</button></div>
+            </form>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="fb-card p-4 mb-4">
+            <h5 class="font-display fw-bold mb-3">Submit Complaint or Feedback</h5>
+            <form id="compForm" class="row g-3">
+              <div class="col-12">
+                <label class="form-label small fw-bold">Category</label>
+                <select id="ncCat" class="form-select rounded-3">
+                  <option value="FOOD_QUALITY">Food Quality</option>
+                  <option value="DELIVERY_DELAY">Delivery Delay</option>
+                  <option value="PLATFORM_FEEDBACK">Platform Feedback</option>
+                  <option value="OTHER">Other</option>
+                </select>
+              </div>
+              <div class="col-12"><label class="form-label small fw-bold">Subject *</label><input type="text" id="ncSubj" class="form-control rounded-3" required /></div>
+              <div class="col-12"><label class="form-label small fw-bold">Message *</label><textarea id="ncMsg" rows="3" class="form-control rounded-3" required></textarea></div>
+              <div class="col-12"><button type="submit" class="btn btn-harvest rounded-3">Submit Ticket</button></div>
+            </form>
+          </div>
+
+          <div class="fb-card p-4">
+            <h6 class="fw-bold mb-3">My Tickets</h6>
+            <div id="myTickets" class="d-flex flex-column gap-2 small"></div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      let user = await FoodBridgeAPI.requireRole(['NGO', 'ADMIN']);
+      if (!user) return;
+      FoodBridgeUI.renderNavbar(user, true);
+      FoodBridgeUI.renderRoleSidebar('NGO');
+
+      function fill() {
+        document.getElementById('npName').value = user.fullName || '';
+        document.getElementById('npOrg').value = user.organizationName || '';
+        document.getElementById('npRegNo').value = user.registrationNumber || '';
+        document.getElementById('npPhone').value = user.phone || '';
+        document.getElementById('npAddr').value = user.address || '';
+        document.getElementById('npCity').value = user.city || '';
+        document.getElementById('npPrefs').value = user.preferredCategories || 'COOKED_MEALS,BAKERY';
+        document.getElementById('npCap').value = user.dailyCapacityServings || 150;
+        document.getElementById('npAccept').value = String(user.acceptingDonations !== false);
+        document.getElementById('npVerDetails').value = user.verificationDetails || '';
+        document.getElementById('verBadge').innerHTML = FoodBridgeUI.statusBadge(user.verificationStatus);
+      }
+      fill();
+
+      async function loadTickets() {
+        const list = await FoodBridgeAPI.myComplaints();
+        const e = FoodBridgeAPI.escapeHtml;
+        document.getElementById('myTickets').innerHTML = list.length ? list.map((c) => `
+          <div class="p-2.5 border rounded-3 bg-light">
+            <div class="d-flex justify-content-between"><strong>${e(c.subject)}</strong>${FoodBridgeUI.statusBadge(c.status)}</div>
+            <div class="text-secondary mt-1">${e(c.message)}</div>
+            ${c.adminResponse ? `<div class="mt-1 text-forest"><strong>Admin:</strong> ${e(c.adminResponse)}</div>` : ''}
+          </div>`).join('') : `<div class="text-muted text-center">No tickets submitted yet.</div>`;
+      }
+      loadTickets();
+
+      document.getElementById('ngoProfileForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const updated = await FoodBridgeAPI.updateProfile({
+          fullName: document.getElementById('npName').value.trim(),
+          organizationName: document.getElementById('npOrg').value.trim(),
+          registrationNumber: document.getElementById('npRegNo').value.trim(),
+          phone: document.getElementById('npPhone').value.trim(),
+          address: document.getElementById('npAddr').value.trim(),
+          city: document.getElementById('npCity').value.trim(),
+          preferredCategories: document.getElementById('npPrefs').value.trim(),
+          dailyCapacityServings: Number(document.getElementById('npCap').value),
+          acceptingDonations: document.getElementById('npAccept').value === 'true',
+          verificationDetails: document.getElementById('npVerDetails').value.trim(),
+        });
+        user = updated;
+        FoodBridgeAPI.saveSession(FoodBridgeAPI.getToken(), updated);
+        FoodBridgeAPI.showToast('NGO profile & Smart Matching preferences saved!', 'success');
+        fill();
+        FoodBridgeUI.renderNavbar(updated, true);
+      });
+
+      document.getElementById('compForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        await FoodBridgeAPI.submitComplaint({
+          category: document.getElementById('ncCat').value,
+          subject: document.getElementById('ncSubj').value.trim(),
+          message: document.getElementById('ncMsg').value.trim(),
+        });
+        ev.target.reset();
+        FoodBridgeAPI.showToast('Ticket submitted to Admin!', 'success');
+        loadTickets();
+      });
+    })();
+  </script>
+</body>
+</html>

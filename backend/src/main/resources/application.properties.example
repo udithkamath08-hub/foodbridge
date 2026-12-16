@@ -1,0 +1,38 @@
+# ============================================================================
+# FoodBridge — Example Application Configuration (Copy to application-mysql.properties
+# or configure via environment variables in production)
+# ============================================================================
+
+spring.application.name=foodbridge
+server.port=8080
+
+# MySQL 8.0+ Database Configuration (Supply credentials via environment variables)
+spring.datasource.url=jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:foodbridge}?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+spring.datasource.username=${DB_USER}
+spring.datasource.password=${DB_PASS}
+spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
+
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.MySQLDialect
+spring.jpa.open-in-view=false
+spring.h2.console.enabled=false
+
+# Never expose server stack traces or binding error details in production responses
+server.error.include-message=never
+server.error.include-stacktrace=never
+server.error.include-binding-errors=never
+
+# JWT Security (MUST set a strong Base64 256-bit+ secret in FOODBRIDGE_JWT_SECRET)
+foodbridge.jwt.secret=${FOODBRIDGE_JWT_SECRET}
+foodbridge.jwt.expiration-ms=28800000
+
+# Disable development sample data seeding in production
+foodbridge.seed.enabled=false
+
+# Multipart Image Uploads
+spring.servlet.multipart.max-file-size=8MB
+spring.servlet.multipart.max-request-size=10MB
+foodbridge.upload-dir=./uploads
+
+# CORS Allowed Origins
+foodbridge.cors.allowed-origins=http://localhost:8080

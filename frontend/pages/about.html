@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>About Us — FoodBridge</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body class="d-flex flex-column min-vh-100">
+  <div id="fb-navbar-mount"></div>
+
+  <section class="fb-hero py-5">
+    <div class="container position-relative py-3">
+      <span class="badge rounded-pill bg-success bg-opacity-25 border border-success-subtle px-3 py-2 mb-3">Our Mission</span>
+      <h1 class="font-display display-5 fw-bold mb-3">Turning Edible Surplus into Community Nourishment</h1>
+      <p class="lead text-light text-opacity-75 col-lg-8 mb-0">
+        Roughly one-third of all food prepared globally is lost or wasted while millions face food insecurity every evening. FoodBridge closes the "last-mile gap" with real-time coordination, smart NGO matching, and verified food safety protocols.
+      </p>
+    </div>
+  </section>
+
+  <main class="container py-5 flex-grow-1">
+    <div class="row g-4 mb-5">
+      <div class="col-md-4">
+        <div class="fb-card p-4 h-100">
+          <i class="bi bi-bullseye fs-2 text-forest mb-2 d-block"></i>
+          <h5 class="fw-bold">Zero Edible Waste</h5>
+          <p class="small text-secondary mb-0">Every surplus banquet tray, unsold bakery loaf, and fresh farm crate deserves to feed people—not generate methane in landfills.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="fb-card p-4 h-100">
+          <i class="bi bi-shield-check fs-2 text-forest mb-2 d-block"></i>
+          <h5 class="fw-bold">Safety &amp; Dignity First</h5>
+          <p class="small text-secondary mb-0">We enforce transparent ingredients, allergen labeling, preparation timestamps, storage instructions, and mandatory human inspection before serving.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="fb-card p-4 h-100">
+          <i class="bi bi-diagram-3 fs-2 text-forest mb-2 d-block"></i>
+          <h5 class="fw-bold">Multi-NGO Equity</h5>
+          <p class="small text-secondary mb-0">Large hotel or event donations can be cleanly split across multiple verified NGOs so no single shelter is overwhelmed and more families eat.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="fb-card p-4 p-lg-5 bg-white">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-7">
+          <span class="text-forest fw-bold text-uppercase small">Live Platform Impact</span>
+          <h2 class="font-display fw-bold mt-1 mb-3">Measured Transparency Across Every Rescue</h2>
+          <p class="text-secondary small mb-4">
+            Every meal logged on FoodBridge is tracked from kitchen preparation to NGO confirmation via ZXing QR codes and live database telemetry.
+          </p>
+          <div class="d-flex flex-wrap gap-2">
+            <a href="/pages/register.html" class="btn btn-forest rounded-3">Join the Network</a>
+            <a href="/pages/how-it-works.html" class="btn btn-outline-secondary rounded-3">See How It Works</a>
+          </div>
+        </div>
+        <div class="col-lg-5">
+          <div class="row g-3 text-center">
+            <div class="col-6"><div class="p-3 rounded-3 bg-forest-soft"><div id="aMeals" class="font-display fs-2 fw-bold text-forest">—</div><div class="small text-secondary">Est. Meals Served</div></div></div>
+            <div class="col-6"><div class="p-3 rounded-3 bg-warning-subtle"><div id="aWeight" class="font-display fs-2 fw-bold text-warning-emphasis">—</div><div class="small text-secondary">Food Saved (kg)</div></div></div>
+            <div class="col-6"><div class="p-3 rounded-3 bg-light border"><div id="aNgos" class="font-display fs-2 fw-bold text-dark">—</div><div class="small text-secondary">Registered NGOs</div></div></div>
+            <div class="col-6"><div class="p-3 rounded-3 bg-light border"><div id="aVols" class="font-display fs-2 fw-bold text-dark">—</div><div class="small text-secondary">Active Volunteers</div></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="fb-footer-mount"></div>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      const user = await FoodBridgeAPI.refreshUser();
+      FoodBridgeUI.renderNavbar(user, false);
+      FoodBridgeUI.renderFooter();
+      try {
+        const s = await FoodBridgeAPI.publicStats();
+        document.getElementById('aMeals').textContent = s.totalMealsRescued;
+        document.getElementById('aWeight').textContent = `${s.totalFoodWeightKg} kg`;
+        document.getElementById('aNgos').textContent = s.totalNgos;
+        document.getElementById('aVols').textContent = s.activeVolunteers;
+      } catch {}
+    })();
+  </script>
+</body>
+</html>

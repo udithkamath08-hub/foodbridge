@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Donation Details — FoodBridge</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body>
+  <div id="fb-navbar-mount"></div>
+  <div id="fb-mobile-sidebar-mount"></div>
+
+  <div class="fb-app-shell">
+    <aside class="fb-sidebar d-none" id="fb-sidebar-mount"></aside>
+
+    <main class="fb-main-content container-xl">
+      <div class="mb-3">
+        <a href="javascript:history.back()" class="btn btn-outline-secondary btn-sm rounded-3">
+          <i class="bi bi-arrow-left me-1"></i> Back
+        </a>
+      </div>
+
+      <div id="detailContent" class="text-center py-5 text-muted">Loading donation details...</div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      const user = await FoodBridgeAPI.refreshUser();
+      const hasSidebar = Boolean(user);
+      FoodBridgeUI.renderNavbar(user, hasSidebar);
+      if (user) {
+        document.getElementById('fb-sidebar-mount').classList.remove('d-none');
+        FoodBridgeUI.renderRoleSidebar(user.role);
+      }
+
+      const id = new URLSearchParams(window.location.search).get('id');
+      if (!id) {
+        document.getElementById('detailContent').innerHTML = `<div class="alert alert-warning">No donation ID specified.</div>`;
+        return;
+      }
+
+      const [listing, matches, distribution] = await Promise.all([
+        FoodBridgeAPI.listingById(id),
+        FoodBridgeAPI.listingMatches(id),
+        FoodBridgeAPI.listingDistribution(id),
+      ]);
+
+      const e = FoodBridgeAPI.escapeHtml;
+      const claimed = listing.totalServings - listing.remainingServings;
+      const pct = Math.round((claimed / Math.max(1, listing.totalServings)) * 100);
+      const mapUrl = FoodBridgeUI.googleMapsUrl(listing.pickupAddress, listing.city);
+
+      document.getElementById('detailContent').innerHTML = `
+        <div class="row g-4 text-start">
+          <div class="col-lg-8">
+            <div class="fb-card overflow-hidden mb-4">
+              <div class="position-relative">
+                <img src="${e(listing.imageUrl || FoodBridgeUI.FALLBACK_FOOD_IMG)}" onerror="this.src='${FoodBridgeUI.FALLBACK_FOOD_IMG}'" class="w-100 object-fit-cover" style="height:290px;" />
+                <div class="position-absolute top-0 start-0 p-3 d-flex gap-2">
+                  <span class="badge bg-white text-dark shadow-sm">${FoodBridgeUI.CATEGORY_LABELS[listing.category] || listing.category}</span>
+                  <span class="badge bg-forest">${FoodBridgeUI.DIETARY_LABELS[listing.dietaryType] || listing.dietaryType}</span>
+                </div>
+                <div class="position-absolute bottom-0 start-0 end-0 p-3 d-flex justify-content-between">
+                  ${FoodBridgeUI.expiryBadge(listing.expiresAt)}
+                  ${FoodBridgeUI.statusBadge(listing.status)}
+                </div>
+              </div>
+              <div class="p-4">
+                <div class="small fw-bold text-forest mb-1">${e(listing.donorOrganization)} ${listing.donorVerified ? '<i class="bi bi-patch-check-fill"></i>' : ''}</div>
+                <h2 class="font-display fw-bold mb-2">${e(listing.title)}</h2>
+                <p class="text-secondary">${e(listing.description)}</p>
+
+                <!-- Food Safety Information Panel -->
+                <div class="p-3.5 rounded-4 bg-cream border mb-4">
+                  <h6 class="fw-bold text-forest mb-2"><i class="bi bi-shield-check me-1"></i> Food Safety Information</h6>
+                  <div class="row g-2 small">
+                    <div class="col-md-6"><strong>Ingredients:</strong> ${e(listing.ingredients || 'Freshly prepared kitchen ingredients')}</div>
+                    <div class="col-md-6"><strong>Allergens:</strong> <span class="badge bg-warning-subtle text-warning-emphasis">${e(listing.allergens || 'None specified')}</span></div>
+                    <div class="col-md-6"><strong>Prepared At:</strong> ${FoodBridgeUI.formatDateTime(listing.preparedAt)}</div>
+                    <div class="col-md-6"><strong>Safe Consumption Deadline:</strong> <span class="text-danger fw-bold">${FoodBridgeUI.formatDateTime(listing.expiresAt)}</span></div>
+                    <div class="col-12"><strong>Storage Requirements:</strong> ${e(listing.storageNotes || 'Sealed food-grade containers')}</div>
+                  </div>
+                  <div class="small text-muted mt-2 pt-2 border-top">
+                    <i class="bi bi-info-circle me-1"></i> Automated deadline timers are advisory only — physical sensory &amp; temperature verification is mandatory before serving.
+                  </div>
+                </div>
+
+                <!-- Multi-NGO Food Distribution Breakdown -->
+                <h6 class="fw-bold mb-2"><i class="bi bi-diagram-3 text-forest me-1"></i> Multi-NGO Food Distribution (${claimed}/${listing.totalServings} servings allocated)</h6>
+                <div class="progress mb-3" style="height:10px;"><div class="progress-bar bg-success" style="width:${pct}%"></div></div>
+                ${distribution.length ? `
+                  <div class="list-group list-group-flush border rounded-3 small mb-3">
+                    ${distribution.map((r) => `
+                      <div class="list-group-item d-flex justify-content-between align-items-center">
+                        <div><strong>${e(r.ngoOrganization)}</strong> · ${r.requestedServings} servings</div>
+                        <div>${FoodBridgeUI.statusBadge(r.trackingStatus)}</div>
+                      </div>`).join('')}
+                  </div>
+                ` : `<p class="small text-muted">No NGOs have claimed shares of this batch yet — all ${listing.remainingServings} servings are available.</p>`}
+
+                <div class="d-flex flex-wrap gap-2 mt-3">
+                  ${listing.remainingServings > 0 ? `<a href="/pages/ngo-request-food.html?listingId=${listing.id}" class="btn btn-forest rounded-3">Request a Share of This Donation</a>` : ''}
+                  <a href="${mapUrl}" target="_blank" rel="noopener" class="btn btn-outline-secondary rounded-3"><i class="bi bi-map me-1"></i> Open Pickup in Google Maps</a>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Rail: ZXing QR Code + Smart NGO Matches -->
+          <div class="col-lg-4">
+            <div class="fb-card p-4 text-center mb-4">
+              <h6 class="fw-bold mb-2"><i class="bi bi-qr-code me-1 text-forest"></i> Donation Verification QR</h6>
+              <img src="${e(listing.qrCodeUrl)}" alt="Donation QR" class="img-fluid rounded-3 border p-2 bg-white mb-2" style="max-width:180px;" />
+              <div class="small text-muted">Scan at pickup to verify Donation #${listing.id}</div>
+            </div>
+
+            <div class="fb-card p-4">
+              <h6 class="fw-bold mb-1"><i class="bi bi-stars text-warning me-1"></i> Smart NGO Matches</h6>
+              <p class="small text-muted mb-3">Auto-ranked by location, category, capacity &amp; availability.</p>
+              <div class="d-flex flex-column gap-2.5 small">
+                ${matches.map((m) => `
+                  <div class="p-3 rounded-3 border bg-light">
+                    <div class="d-flex justify-content-between align-items-center mb-1">
+                      <strong class="text-dark">${e(m.ngoOrganization)} ${m.verified ? '<i class="bi bi-patch-check-fill text-success"></i>' : ''}</strong>
+                      <span class="badge bg-forest">${m.matchScore}% Match</span>
+                    </div>
+                    <div class="text-muted mb-1">${e(m.city)} · Capacity ${m.dailyCapacityServings} srv/day</div>
+                    <div class="d-flex flex-wrap gap-1">
+                      ${(m.matchReasons || []).map((rs) => `<span class="badge bg-white text-secondary border fw-normal">${e(rs)}</span>`).join('')}
+                    </div>
+                  </div>`).join('')}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    })();
+  </script>
+</body>
+</html>

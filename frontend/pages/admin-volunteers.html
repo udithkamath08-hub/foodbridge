@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Volunteer Management — FoodBridge Admin</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body>
+  <div id="fb-navbar-mount"></div>
+  <div id="fb-mobile-sidebar-mount"></div>
+
+  <div class="fb-app-shell">
+    <aside class="fb-sidebar" id="fb-sidebar-mount"></aside>
+
+    <main class="fb-main-content">
+      <div class="mb-4">
+        <span class="text-forest fw-bold text-uppercase small">Admin Console</span>
+        <h1 class="font-display h3 fw-bold mb-0">Volunteer Fleet Management</h1>
+      </div>
+
+      <div class="fb-card table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Volunteer</th>
+              <th>City &amp; Contact</th>
+              <th>Vehicle / Transport</th>
+              <th>Availability</th>
+              <th>Deliveries / Meals</th>
+              <th class="text-end">Account</th>
+            </tr>
+          </thead>
+          <tbody id="volBody"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      const user = await FoodBridgeAPI.requireRole(['ADMIN']);
+      if (!user) return;
+      FoodBridgeUI.renderNavbar(user, true);
+      FoodBridgeUI.renderRoleSidebar('ADMIN');
+
+      async function load() {
+        const [users, board] = await Promise.all([FoodBridgeAPI.adminUsers(), FoodBridgeAPI.leaderboard()]);
+        const vols = users.filter((u) => u.role === 'VOLUNTEER');
+        const statsMap = Object.fromEntries(board.map((b) => [b.volunteerId, b]));
+        const e = FoodBridgeAPI.escapeHtml;
+        const body = document.getElementById('volBody');
+
+        body.innerHTML = vols.map((v) => {
+          const st = statsMap[v.id] || { completedDeliveries: 0, mealsDelivered: 0 };
+          return `
+            <tr>
+              <td><div class="fw-bold">${e(v.fullName)}</div><div class="text-muted">${e(v.email)}</div></td>
+              <td>${e(v.city || '—')}<div class="text-muted">${e(v.phone || '')}</div></td>
+              <td>${e(v.vehicleType || 'Standard')}</td>
+              <td>${FoodBridgeUI.statusBadge(v.availabilityStatus)}</td>
+              <td><strong>${st.completedDeliveries}</strong> runs · <strong class="text-forest">${st.mealsDelivered}</strong> meals</td>
+              <td class="text-end">
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 act-btn" data-id="${v.id}">${v.active ? 'Suspend' : 'Activate'}</button>
+              </td>
+            </tr>`;
+        }).join('');
+
+        body.querySelectorAll('.act-btn').forEach((b) => b.addEventListener('click', async () => {
+          await FoodBridgeAPI.adminToggleActive(b.dataset.id);
+          FoodBridgeAPI.showToast('Volunteer account status updated.', 'info');
+          load();
+        }));
+      }
+      load();
+    })();
+  </script>
+</body>
+</html>

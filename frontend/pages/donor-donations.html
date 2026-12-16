@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Donations — FoodBridge</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body>
+  <div id="fb-navbar-mount"></div>
+  <div id="fb-mobile-sidebar-mount"></div>
+
+  <div class="fb-app-shell">
+    <aside class="fb-sidebar" id="fb-sidebar-mount"></aside>
+
+    <main class="fb-main-content">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+          <span class="text-forest fw-bold text-uppercase small">Donor Portal</span>
+          <h1 class="font-display h3 fw-bold mb-0">My Food Donations &amp; History</h1>
+        </div>
+        <a href="/pages/donor-add-donation.html" class="btn btn-forest btn-sm rounded-3 px-3">
+          <i class="bi bi-plus-lg me-1"></i> Add Food Donation
+        </a>
+      </div>
+
+      <ul class="nav nav-pills mb-4 gap-2" id="statusFilter">
+        <li class="nav-item"><button type="button" class="nav-link active btn-sm" data-filter="ALL">All</button></li>
+        <li class="nav-item"><button type="button" class="nav-link btn-sm" data-filter="ACTIVE">Active</button></li>
+        <li class="nav-item"><button type="button" class="nav-link btn-sm" data-filter="HISTORY">Completed / Closed</button></li>
+      </ul>
+
+      <div id="donationsGrid" class="row g-4"></div>
+    </main>
+  </div>
+
+  <!-- Edit Donation Modal (PUT /api/donations/{id}) -->
+  <div class="modal fade" id="editDonationModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+      <div class="modal-content rounded-4 border-0 shadow">
+        <div class="modal-header bg-cream border-bottom">
+          <h6 class="modal-title fw-bold">Edit Surplus Food Donation</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <form id="editDonationForm">
+          <div class="modal-body p-4 row g-3">
+            <input type="hidden" id="eId" />
+            <div class="col-md-8">
+              <label class="form-label small fw-bold">Title *</label>
+              <input type="text" id="eTitle" class="form-control rounded-3" required />
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-bold">Est. Weight (kg) *</label>
+              <input type="number" step="0.5" min="0.5" id="eWeight" class="form-control rounded-3" required />
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-bold">Description *</label>
+              <textarea id="eDesc" rows="2" class="form-control rounded-3" required></textarea>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Ingredients</label>
+              <input type="text" id="eIngredients" class="form-control rounded-3" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Allergens</label>
+              <input type="text" id="eAllergens" class="form-control rounded-3" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Pickup Window</label>
+              <input type="text" id="eWindow" class="form-control rounded-3" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-bold">Safe Consumption Deadline *</label>
+              <input type="datetime-local" id="eExpiresAt" class="form-control rounded-3" required />
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-bold">Storage Instructions</label>
+              <input type="text" id="eStorage" class="form-control rounded-3" />
+            </div>
+          </div>
+          <div class="modal-footer border-top">
+            <button type="button" class="btn btn-outline-secondary btn-sm rounded-3" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" id="eSaveBtn" class="btn btn-forest btn-sm rounded-3 px-4">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      const user = await FoodBridgeAPI.requireRole(['DONOR', 'ADMIN']);
+      if (!user) return;
+      FoodBridgeUI.renderNavbar(user, true);
+      FoodBridgeUI.renderRoleSidebar('DONOR');
+
+      const editModal = new bootstrap.Modal(document.getElementById('editDonationModal'));
+      let all = [];
+      let filter = 'ALL';
+
+      async function load() {
+        document.getElementById('donationsGrid').innerHTML = `<div class="col-12 text-center py-4 text-muted">Loading your food donations...</div>`;
+        all = await FoodBridgeAPI.myListings();
+        render();
+      }
+
+      function render() {
+        const items = all.filter((l) => {
+          if (filter === 'ACTIVE') return ['AVAILABLE', 'PARTIALLY_CLAIMED'].includes(l.status);
+          if (filter === 'HISTORY') return !['AVAILABLE', 'PARTIALLY_CLAIMED'].includes(l.status);
+          return true;
+        });
+        const grid = document.getElementById('donationsGrid');
+        const e = FoodBridgeAPI.escapeHtml;
+        if (!items.length) {
+          grid.innerHTML = `<div class="col-12"><div class="fb-card p-5 text-center text-muted">No donations in this view.</div></div>`;
+          return;
+        }
+        grid.innerHTML = items.map((l) => {
+          const claimed = l.totalServings - l.remainingServings;
+          const pct = Math.round((claimed / Math.max(1, l.totalServings)) * 100);
+          return `
+            <div class="col-md-6 col-xl-4">
+              <div class="fb-card overflow-hidden h-100 d-flex flex-column">
+                <div class="position-relative">
+                  <img src="${e(l.imageUrl || FoodBridgeUI.FALLBACK_FOOD_IMG)}" onerror="this.src='${FoodBridgeUI.FALLBACK_FOOD_IMG}'" class="fb-food-img" />
+                  <div class="position-absolute bottom-0 start-0 end-0 p-2 d-flex justify-content-between">
+                    ${FoodBridgeUI.expiryBadge(l.expiresAt)}
+                    ${FoodBridgeUI.statusBadge(l.status)}
+                  </div>
+                </div>
+                <div class="p-3.5 d-flex flex-column flex-grow-1 small">
+                  <h6 class="fw-bold mb-1">${e(l.title)}</h6>
+                  <div class="text-secondary mb-2">${claimed} claimed / ${l.totalServings} total (${l.remainingServings} remaining)</div>
+                  <div class="progress mb-2" style="height:6px;"><div class="progress-bar bg-success" style="width:${pct}%"></div></div>
+                  <div class="text-muted mb-1"><i class="bi bi-fire me-1"></i>Prepared: ${FoodBridgeUI.formatDateTime(l.preparedAt)}</div>
+                  <div class="text-muted mb-3"><i class="bi bi-exclamation-circle me-1"></i>Allergens: ${e(l.allergens || 'None')}</div>
+                  <div class="mt-auto pt-2 border-top d-flex gap-1.5">
+                    <a href="/pages/donation-details.html?id=${l.id}" class="btn btn-forest btn-sm flex-grow-1 rounded-3">Details</a>
+                    ${['AVAILABLE', 'PARTIALLY_CLAIMED'].includes(l.status) ? `
+                      <button type="button" class="btn btn-outline-primary btn-sm rounded-3 edit-btn" data-id="${l.id}" title="Edit donation"><i class="bi bi-pencil"></i></button>
+                      <button type="button" class="btn btn-outline-danger btn-sm rounded-3 cancel-btn" data-id="${l.id}" title="Cancel donation"><i class="bi bi-trash"></i></button>
+                    ` : ''}
+                    <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 qr-btn" data-id="${l.id}" data-url="${e(l.qrCodeUrl)}" data-title="${e(l.title)}"><i class="bi bi-qr-code"></i></button>
+                  </div>
+                </div>
+              </div>
+            </div>`;
+        }).join('');
+
+        grid.querySelectorAll('.qr-btn').forEach((b) => b.addEventListener('click', () => {
+          FoodBridgeUI.showQrModal(`Donation #${b.dataset.id} QR`, b.dataset.url, b.dataset.title);
+        }));
+        grid.querySelectorAll('.edit-btn').forEach((b) => b.addEventListener('click', () => {
+          const it = all.find((x) => x.id === Number(b.dataset.id));
+          if (!it) return;
+          document.getElementById('eId').value = it.id;
+          document.getElementById('eTitle').value = it.title || '';
+          document.getElementById('eWeight').value = it.estimatedWeightKg || 10;
+          document.getElementById('eDesc').value = it.description || '';
+          document.getElementById('eIngredients').value = it.ingredients || '';
+          document.getElementById('eAllergens').value = it.allergens || '';
+          document.getElementById('eWindow').value = it.pickupWindow || '';
+          document.getElementById('eStorage').value = it.storageNotes || '';
+          document.getElementById('eExpiresAt').value = it.expiresAt ? it.expiresAt.slice(0, 16) : '';
+          editModal.show();
+        }));
+        grid.querySelectorAll('.cancel-btn').forEach((b) => b.addEventListener('click', async () => {
+          await FoodBridgeAPI.cancelListing(b.dataset.id);
+          FoodBridgeAPI.showToast('Donation cancelled.', 'warning');
+          load();
+        }));
+      }
+
+      document.getElementById('editDonationForm').addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const btn = document.getElementById('eSaveBtn');
+        btn.disabled = true;
+        try {
+          const exp = document.getElementById('eExpiresAt').value;
+          await FoodBridgeAPI.updateListing(document.getElementById('eId').value, {
+            title: document.getElementById('eTitle').value.trim(),
+            estimatedWeightKg: Number(document.getElementById('eWeight').value),
+            description: document.getElementById('eDesc').value.trim(),
+            ingredients: document.getElementById('eIngredients').value.trim(),
+            allergens: document.getElementById('eAllergens').value.trim(),
+            pickupWindow: document.getElementById('eWindow').value.trim(),
+            storageNotes: document.getElementById('eStorage').value.trim(),
+            expiresAt: exp.length === 16 ? `${exp}:00` : exp,
+          });
+          editModal.hide();
+          FoodBridgeAPI.showToast('Donation updated successfully!', 'success');
+          load();
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.querySelectorAll('#statusFilter button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#statusFilter button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          filter = btn.dataset.filter;
+          render();
+        });
+      });
+      load();
+    })();
+  </script>
+</body>
+</html>

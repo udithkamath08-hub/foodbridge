@@ -1,0 +1,271 @@
+/**
+ * FoodBridge Centralized API & Auth Utility (frontend/js/api.js)
+ * - Automatically attaches Authorization: Bearer <token> header
+ * - Displays top loading indicator during active API requests
+ * - Handles 401/403 redirects to /pages/login.html
+ * - Displays Bootstrap 5 toast alerts for errors and success messages
+ */
+
+const FB_TOKEN_KEY = 'fb_jwt_token';
+const FB_USER_KEY = 'fb_current_user';
+
+const FoodBridgeAPI = (() => {
+  let inflightCount = 0;
+
+  function getToken() { return localStorage.getItem(FB_TOKEN_KEY); }
+
+  function getUser() {
+    try {
+      const raw = localStorage.getItem(FB_USER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  }
+
+  function saveSession(token, user) {
+    if (token) localStorage.setItem(FB_TOKEN_KEY, token);
+    if (user) localStorage.setItem(FB_USER_KEY, JSON.stringify(user));
+  }
+
+  function clearSession() {
+    localStorage.removeItem(FB_TOKEN_KEY);
+    localStorage.removeItem(FB_USER_KEY);
+  }
+
+  function roleDashboardUrl(role) {
+    switch (role) {
+      case 'DONOR': return '/pages/donor-dashboard.html';
+      case 'NGO': return '/pages/ngo-dashboard.html';
+      case 'VOLUNTEER': return '/pages/volunteer-dashboard.html';
+      case 'ADMIN': return '/pages/admin-dashboard.html';
+      default: return '/pages/marketplace.html';
+    }
+  }
+
+  function setLoadingBar(active) {
+    let bar = document.getElementById('fb-top-loader');
+    if (!bar && document.body) {
+      bar = document.createElement('div');
+      bar.id = 'fb-top-loader';
+      bar.style.cssText = 'position:fixed;top:0;left:0;right:0;height:3px;z-index:2000;background:linear-gradient(90deg,#15803d,#f97316,#16a34a);transition:opacity 0.2s ease;opacity:0;pointer-events:none;';
+      document.body.appendChild(bar);
+    }
+    if (bar) bar.style.opacity = active ? '1' : '0';
+  }
+
+  function ensureToastContainer() {
+    let container = document.getElementById('fb-toast-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'fb-toast-container';
+      container.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+      container.style.zIndex = '1090';
+      document.body.appendChild(container);
+    }
+    return container;
+  }
+
+  function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function showToast(message, variant = 'success') {
+    const container = ensureToastContainer();
+    const bgMap = { success: 'text-bg-success', danger: 'text-bg-danger', warning: 'text-bg-warning', info: 'text-bg-primary' };
+    const iconMap = { success: 'bi-check-circle-fill', danger: 'bi-exclamation-triangle-fill', warning: 'bi-exclamation-circle-fill', info: 'bi-info-circle-fill' };
+
+    const el = document.createElement('div');
+    el.className = `toast align-items-center ${bgMap[variant] || 'text-bg-dark'} border-0 shadow`;
+    el.setAttribute('role', 'alert');
+    el.innerHTML = `
+      <div class="d-flex">
+        <div class="toast-body d-flex align-items-center gap-2 small fw-semibold">
+          <i class="bi ${iconMap[variant] || 'bi-info-circle'}"></i>
+          <span>${escapeHtml(message)}</span>
+        </div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+      </div>`;
+    container.appendChild(el);
+    if (window.bootstrap?.Toast) {
+      const toast = new window.bootstrap.Toast(el, { delay: 4200 });
+      toast.show();
+      el.addEventListener('hidden.bs.toast', () => el.remove());
+    } else {
+      setTimeout(() => el.remove(), 4200);
+    }
+  }
+
+  async function request(path, { method = 'GET', body = null, isFormData = false, silentError = false, skipAuthRedirect = false } = {}) {
+    const headers = {};
+    const token = getToken();
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (body && !isFormData) headers['Content-Type'] = 'application/json';
+
+    inflightCount++;
+    setLoadingBar(true);
+
+    let response;
+    try {
+      response = await fetch(`/api${path}`, {
+        method,
+        headers,
+        body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
+      });
+    } catch (networkErr) {
+      inflightCount = Math.max(0, inflightCount - 1);
+      if (inflightCount === 0) setLoadingBar(false);
+      if (!silentError) showToast('Network error: Unable to reach FoodBridge server.', 'danger');
+      throw networkErr;
+    }
+
+    inflightCount = Math.max(0, inflightCount - 1);
+    if (inflightCount === 0) setLoadingBar(false);
+
+    const rawText = await response.text();
+    let data = null;
+    try { data = rawText ? JSON.parse(rawText) : null; } catch { data = { message: rawText }; }
+
+    if (!response.ok) {
+      const msg = data?.message || `Request failed (${response.status})`;
+      if ((response.status === 401 || response.status === 403) && !skipAuthRedirect) {
+        const isAuthPage = ['/login.html', '/register.html'].some((p) => window.location.pathname.endsWith(p));
+        if (response.status === 401 && !isAuthPage) {
+          clearSession();
+          showToast('Session expired. Redirecting to sign in...', 'warning');
+          setTimeout(() => { window.location.href = '/pages/login.html'; }, 800);
+        } else if (response.status === 403) {
+          showToast(msg || 'Access denied for your account role.', 'danger');
+          if (!getToken() && !isAuthPage) setTimeout(() => { window.location.href = '/pages/login.html'; }, 900);
+        } else if (!silentError) {
+          showToast(msg, 'danger');
+        }
+      } else if (!silentError) {
+        showToast(msg, 'danger');
+      }
+      const err = new Error(msg);
+      err.status = response.status;
+      err.data = data;
+      throw err;
+    }
+    return data;
+  }
+
+  async function refreshUser() {
+    if (!getToken()) return null;
+    try {
+      const profile = await request('/auth/me', { silentError: true, skipAuthRedirect: true });
+      saveSession(getToken(), profile);
+      return profile;
+    } catch {
+      clearSession();
+      return null;
+    }
+  }
+
+  async function requireRole(allowedRoles) {
+    if (!getToken()) { window.location.href = '/pages/login.html'; return null; }
+    const user = await refreshUser();
+    if (!user) { window.location.href = '/pages/login.html'; return null; }
+    if (allowedRoles && !allowedRoles.includes(user.role)) {
+      showToast('Redirecting to your authorized workspace...', 'warning');
+      window.location.href = roleDashboardUrl(user.role);
+      return null;
+    }
+    return user;
+  }
+
+  return {
+    getToken, getUser, saveSession, clearSession, roleDashboardUrl, showToast, escapeHtml, request, refreshUser, requireRole,
+
+    // Auth & Profile
+    login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password }, skipAuthRedirect: true }),
+    register: (payload) => request('/auth/register', { method: 'POST', body: payload, skipAuthRedirect: true }),
+    updateProfile: (payload) => request('/profile', { method: 'PUT', body: payload }),
+
+    // Public
+    publicStats: () => request('/public/stats', { silentError: true, skipAuthRedirect: true }),
+    submitContact: (payload) => request('/public/contact', { method: 'POST', body: payload, skipAuthRedirect: true }),
+
+    // Donations (canonical /api/donations)
+    browseListings: (params = {}) => {
+      const qs = new URLSearchParams();
+      Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') qs.set(k, v); });
+      return request(`/donations${qs.toString() ? `?${qs}` : ''}`, { skipAuthRedirect: true });
+    },
+    listingById: (id) => request(`/donations/${id}`, { skipAuthRedirect: true }),
+    listingMatches: (id) => request(`/donations/${id}/matches`, { skipAuthRedirect: true }),
+    listingDistribution: (id) => request(`/donations/${id}/requests`, { skipAuthRedirect: true }),
+    myListings: () => request('/donations/my'),
+    createListing: (payload) => request('/donations', { method: 'POST', body: payload }),
+    updateListing: (id, payload) => request(`/donations/${id}`, { method: 'PUT', body: payload }),
+    cancelListing: (id) => request(`/donations/${id}`, { method: 'DELETE' }),
+    uploadImage: (file) => {
+      const fd = new FormData();
+      fd.append('file', file);
+      return request('/uploads', { method: 'POST', body: fd, isFormData: true });
+    },
+
+    // NGOs
+    listNgos: () => request('/ngos', { skipAuthRedirect: true }),
+    ngoById: (id) => request(`/ngos/${id}`, { skipAuthRedirect: true }),
+    verifyNgo: (id, status) => request(`/ngos/${id}/verify`, { method: 'PUT', body: { status } }),
+
+    // Requests
+    createRequest: (payload) => request('/requests', { method: 'POST', body: payload }),
+    myRequests: () => request('/requests/my'),
+    incomingRequests: () => request('/requests/incoming'),
+    approveRequest: (id) => request(`/requests/${id}/accept`, { method: 'PUT' }),
+    rejectRequest: (id) => request(`/requests/${id}/reject`, { method: 'PUT' }),
+    cancelRequest: (id) => request(`/requests/${id}/cancel`, { method: 'POST' }),
+    confirmReceipt: (id) => request(`/requests/${id}/confirm-receipt`, { method: 'POST' }),
+    submitRating: (id, payload) => request(`/requests/${id}/feedback`, { method: 'POST', body: payload }),
+
+    // Volunteer Assignments & Deliveries
+    createAssignment: (payload) => request('/assignments', { method: 'POST', body: payload }),
+    openDeliveries: (city) => request(`/assignments${city ? `?city=${encodeURIComponent(city)}` : ''}`),
+    myDeliveries: () => request('/deliveries/my'),
+    deliveryById: (id) => request(`/deliveries/${id}`),
+    claimDelivery: (id) => request(`/assignments/${id}/accept`, { method: 'PUT' }),
+    pickupDelivery: (id, payload) => request(`/deliveries/${id}/pickup`, { method: 'PUT', body: payload }),
+    confirmDelivery: (id, payload) => request(`/deliveries/${id}/confirm`, { method: 'PUT', body: payload }),
+    autoAssignDelivery: (id) => request(`/deliveries/${id}/auto-assign`, { method: 'POST' }),
+    updateDeliveryStatus: (id, payload) => {
+      if (payload?.status === 'PICKED_UP') return request(`/deliveries/${id}/pickup`, { method: 'PUT', body: payload });
+      if (payload?.status === 'DELIVERED') return request(`/deliveries/${id}/confirm`, { method: 'PUT', body: payload });
+      return request(`/deliveries/${id}/status`, { method: 'PATCH', body: payload });
+    },
+    leaderboard: () => request('/deliveries/leaderboard'),
+
+    // Role Dashboards
+    donorDashboard: () => request('/dashboard/donor'),
+    ngoDashboard: () => request('/dashboard/ngo'),
+    volunteerDashboard: () => request('/dashboard/volunteer'),
+    adminDashboard: () => request('/dashboard/admin'),
+
+    // Complaints & Feedback
+    submitComplaint: (payload) => request('/complaints', { method: 'POST', body: payload }),
+    myComplaints: () => request('/complaints/my'),
+
+    // Notifications
+    notifications: () => request('/notifications', { silentError: true }),
+    markAllNotificationsRead: () => request('/notifications/mark-all-read', { method: 'POST', silentError: true }),
+
+    // Admin
+    adminStats: () => request('/admin/stats'),
+    adminUsers: () => request('/admin/users'),
+    adminSetVerification: (id, status) => request(`/admin/users/${id}/verification`, { method: 'PATCH', body: { status } }),
+    adminToggleActive: (id) => request(`/admin/users/${id}/status`, { method: 'PATCH' }),
+    adminListings: () => request('/admin/listings'),
+    adminRequests: () => request('/admin/requests'),
+    adminDeliveries: () => request('/admin/deliveries'),
+    adminAssignVolunteer: (taskId, volunteerId) => request(`/admin/deliveries/${taskId}/assign`, { method: 'POST', body: { volunteerId: volunteerId || null } }),
+    adminComplaints: () => request('/admin/complaints'),
+    adminResolveComplaint: (id, payload) => request(`/admin/complaints/${id}`, { method: 'PATCH', body: payload }),
+    adminActivity: () => request('/admin/activity'),
+  };
+})();

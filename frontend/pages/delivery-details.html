@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delivery Details — FoodBridge</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body>
+  <div id="fb-navbar-mount"></div>
+  <div id="fb-mobile-sidebar-mount"></div>
+
+  <div class="fb-app-shell">
+    <aside class="fb-sidebar" id="fb-sidebar-mount"></aside>
+
+    <main class="fb-main-content">
+      <div class="mb-3">
+        <a href="/pages/volunteer-my-assignments.html" class="btn btn-outline-secondary btn-sm rounded-3"><i class="bi bi-arrow-left me-1"></i> Back to My Assignments</a>
+      </div>
+      <div id="deliveryContainer" class="text-center py-5 text-muted">Loading delivery details...</div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      const user = await FoodBridgeAPI.requireRole(['VOLUNTEER', 'ADMIN', 'NGO', 'DONOR']);
+      if (!user) return;
+      FoodBridgeUI.renderNavbar(user, true);
+      FoodBridgeUI.renderRoleSidebar(user.role);
+
+      const id = new URLSearchParams(window.location.search).get('id');
+      if (!id) {
+        document.getElementById('deliveryContainer').innerHTML = `<div class="alert alert-warning">No delivery assignment ID provided.</div>`;
+        return;
+      }
+
+      async function load() {
+        const t = await FoodBridgeAPI.deliveryById(id);
+        const e = FoodBridgeAPI.escapeHtml;
+        const canUpdate = user.role === 'ADMIN'
+          || (t.volunteerUserId && t.volunteerUserId === user.id)
+          || (t.volunteerId && t.volunteerId === user.profileId);
+
+        document.getElementById('deliveryContainer').innerHTML = `
+          <div class="row g-4 text-start">
+            <div class="col-lg-8">
+              <div class="fb-card p-4 mb-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                  <div class="d-flex gap-2 align-items-center">
+                    ${FoodBridgeUI.statusBadge(t.trackingStatus)}
+                    ${FoodBridgeUI.expiryBadge(t.listingExpiresAt)}
+                  </div>
+                  <span class="small fw-bold text-forest">Delivery #${t.id} · ${t.servings} servings · ~${t.estimatedDistanceKm} km</span>
+                </div>
+                <h3 class="font-display fw-bold mb-3">${e(t.listingTitle)}</h3>
+
+                <div class="mb-4">${FoodBridgeUI.renderTrackingStepper(t.trackingStatus)}</div>
+
+                <div class="row g-3 bg-light border rounded-3 p-3.5 small mb-4">
+                  <div class="col-md-6">
+                    <span class="text-forest fw-bold text-uppercase" style="font-size:0.68rem;">Pickup Point (Donor)</span>
+                    <div class="fw-bold fs-6 mt-1">${e(t.donorOrganization)}</div>
+                    <div class="text-secondary">${e(t.pickupAddress)}, ${e(t.city)}</div>
+                    ${t.donorPhone ? `<div class="mt-1"><i class="bi bi-telephone me-1"></i>${e(t.donorPhone)}</div>` : ''}
+                  </div>
+                  <div class="col-md-6">
+                    <span class="text-warning-emphasis fw-bold text-uppercase" style="font-size:0.68rem;">Drop-off Point (NGO)</span>
+                    <div class="fw-bold fs-6 mt-1">${e(t.ngoOrganization)}</div>
+                    <div class="text-secondary">${e(t.dropoffAddress)}, ${e(t.city)}</div>
+                    ${t.ngoPhone ? `<div class="mt-1"><i class="bi bi-telephone me-1"></i>${e(t.ngoPhone)}</div>` : ''}
+                  </div>
+                </div>
+
+                <!-- Food Safety & Storage Reminder -->
+                <div class="alert alert-warning rounded-3 small mb-4">
+                  <strong><i class="bi bi-shield-check me-1"></i> Transport &amp; Safety Check:</strong>
+                  Storage: <strong>${e(t.storageNotes || 'Sealed trays')}</strong> · Allergens: <strong>${e(t.allergens || 'None')}</strong> · Advisory deadline: <strong>${FoodBridgeUI.formatDateTime(t.listingExpiresAt)}</strong>. Physically inspect containers before accepting pickup.
+                </div>
+
+                ${canUpdate && t.status !== 'DELIVERED' && t.status !== 'CANCELLED' ? `
+                  <div class="p-4 rounded-4 bg-cream border">
+                    <h6 class="fw-bold mb-3"><i class="bi bi-qr-code-scan text-forest me-1"></i> QR Code / Handover PIN Verification &amp; Status Update</h6>
+                    <div class="row g-3 mb-3">
+                      <div class="col-md-6">
+                        <label class="form-label small fw-bold">Scanned QR Code Token</label>
+                        <input type="text" id="qrTokenInput" class="form-control form-control-sm font-monospace" placeholder="Scan QR or enter token from Donor" />
+                      </div>
+                      <div class="col-md-6">
+                        <label class="form-label small fw-bold">4-Digit Handover PIN</label>
+                        <input type="text" id="pinInput" class="form-control form-control-sm font-monospace" maxlength="4" placeholder="Obtain 4-digit PIN from Donor at pickup" />
+                      </div>
+                      <div class="col-12">
+                        <label class="form-label small fw-bold">Pickup / Delivery Notes</label>
+                        <input type="text" id="notesInput" class="form-control form-control-sm" placeholder="e.g., Sealed warm containers verified and delivered..." value="${e(t.deliveryNotes || '')}" />
+                      </div>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                      ${t.status === 'ASSIGNED' ? `<button type="button" class="btn btn-outline-primary btn-sm rounded-3 act-btn" data-status="EN_ROUTE_PICKUP">Mark En Route to Pickup</button>` : ''}
+                      ${['ASSIGNED', 'EN_ROUTE_PICKUP'].includes(t.status) ? `<button type="button" class="btn btn-forest btn-sm rounded-3 act-btn" data-status="PICKED_UP"><i class="bi bi-box-seam me-1"></i>Verify &amp; Mark Picked Up</button>` : ''}
+                      ${t.status === 'PICKED_UP' ? `<button type="button" class="btn btn-harvest btn-sm rounded-3 act-btn" data-status="DELIVERED"><i class="bi bi-check2-circle me-1"></i>Verify &amp; Complete Delivery</button>` : ''}
+                    </div>
+                  </div>
+                ` : ''}
+
+                ${t.deliveryNotes ? `<div class="mt-3 p-3 rounded-3 bg-forest-soft text-forest small"><strong>Delivery Log:</strong> ${e(t.deliveryNotes)}</div>` : ''}
+              </div>
+            </div>
+
+            <div class="col-lg-4">
+              <div class="fb-card p-4 text-center mb-4">
+                <h6 class="fw-bold mb-2"><i class="bi bi-qr-code me-1 text-forest"></i> Handover Verification QR</h6>
+                ${t.qrCodeUrl ? `
+                  <img id="deliveryQrImg" alt="Handover QR" class="img-fluid rounded-3 border p-2 bg-white mb-2" style="max-width:200px;" />
+                  <div class="small font-monospace fw-bold text-dark">${e(t.qrVerificationToken || '')}</div>
+                  ${t.handoverCodeHint ? `<div class="small text-forest fw-bold mt-1">Handover PIN: <span class="font-monospace">${e(t.handoverCodeHint)}</span></div>` : ''}
+                  <p class="small text-muted mt-1 mb-0">Present to courier at pickup and drop-off verification.</p>
+                ` : `
+                  <div class="p-3 rounded-3 bg-cream text-muted small mb-0">
+                    <i class="bi bi-shield-lock fs-3 d-block text-forest mb-2"></i>
+                    To prevent handover spoofing, the secret QR &amp; PIN are held privately by the Donor and NGO. Request them at pickup to verify collection.
+                  </div>
+                `}
+              </div>
+              <a href="${FoodBridgeUI.googleMapsDirectionsUrl(t.pickupAddress + ', ' + t.city, t.dropoffAddress + ', ' + t.city)}" target="_blank" rel="noopener" class="btn btn-outline-secondary w-100 rounded-3">
+                <i class="bi bi-sign-turn-right me-1"></i> Open Route in Google Maps
+              </a>
+            </div>
+          </div>`;
+
+        if (t.qrCodeUrl) {
+          FoodBridgeUI.loadAuthenticatedQr(document.getElementById('deliveryQrImg'), t.qrCodeUrl);
+        }
+
+        document.querySelectorAll('.act-btn').forEach((b) => b.addEventListener('click', async () => {
+          await FoodBridgeAPI.updateDeliveryStatus(t.id, {
+            status: b.dataset.status,
+            handoverCode: document.getElementById('pinInput')?.value.trim() || '',
+            qrToken: document.getElementById('qrTokenInput')?.value.trim() || '',
+            deliveryNotes: document.getElementById('notesInput')?.value.trim() || '',
+          });
+          FoodBridgeAPI.showToast(`Delivery updated to ${b.dataset.status.replace(/_/g, ' ')}!`, 'success');
+          load();
+        }));
+      }
+      load();
+    })();
+  </script>
+</body>
+</html>

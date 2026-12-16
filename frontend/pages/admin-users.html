@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>User Management — FoodBridge Admin</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="/css/style.css" rel="stylesheet" />
+</head>
+<body>
+  <div id="fb-navbar-mount"></div>
+  <div id="fb-mobile-sidebar-mount"></div>
+
+  <div class="fb-app-shell">
+    <aside class="fb-sidebar" id="fb-sidebar-mount"></aside>
+
+    <main class="fb-main-content">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+          <span class="text-forest fw-bold text-uppercase small">Admin Console</span>
+          <h1 class="font-display h3 fw-bold mb-0">User Management</h1>
+        </div>
+        <div class="btn-group btn-group-sm" id="roleFilter">
+          <button type="button" class="btn btn-forest active" data-role="">All</button>
+          <button type="button" class="btn btn-outline-secondary" data-role="DONOR">Donors</button>
+          <button type="button" class="btn btn-outline-secondary" data-role="NGO">NGOs</button>
+          <button type="button" class="btn btn-outline-secondary" data-role="VOLUNTEER">Volunteers</button>
+        </div>
+      </div>
+
+      <div class="fb-card table-responsive">
+        <table class="table table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>User / Organization</th>
+              <th>Role</th>
+              <th>City &amp; Phone</th>
+              <th>Verification</th>
+              <th>Status</th>
+              <th class="text-end">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/layout.js"></script>
+  <script>
+    (async () => {
+      const user = await FoodBridgeAPI.requireRole(['ADMIN']);
+      if (!user) return;
+      FoodBridgeUI.renderNavbar(user, true);
+      FoodBridgeUI.renderRoleSidebar('ADMIN');
+
+      let allUsers = [];
+      let filter = '';
+
+      async function load() {
+        allUsers = await FoodBridgeAPI.adminUsers();
+        render();
+      }
+
+      function render() {
+        const list = filter ? allUsers.filter((u) => u.role === filter) : allUsers;
+        const e = FoodBridgeAPI.escapeHtml;
+        const body = document.getElementById('usersBody');
+        body.innerHTML = list.map((u) => `
+          <tr>
+            <td><div class="fw-bold">${e(u.organizationName || u.fullName)}</div><div class="text-muted">${e(u.fullName)} · ${e(u.email)}</div></td>
+            <td><span class="badge bg-light text-dark border">${e(u.role)}</span></td>
+            <td>${e(u.city || '—')}<div class="text-muted">${e(u.phone || '')}</div></td>
+            <td>${FoodBridgeUI.statusBadge(u.verificationStatus)}</td>
+            <td>${u.active ? '<span class="badge badge-soft-success rounded-pill">ACTIVE</span>' : '<span class="badge badge-soft-danger rounded-pill">SUSPENDED</span>'}</td>
+            <td class="text-end text-nowrap">
+              ${u.role !== 'ADMIN' ? `
+                <button type="button" class="btn btn-outline-success btn-sm py-0 px-2 ver-btn" data-id="${u.id}" data-status="VERIFIED">Verify</button>
+                <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 act-btn" data-id="${u.id}">${u.active ? 'Suspend' : 'Activate'}</button>
+              ` : '<span class="text-muted">Admin</span>'}
+            </td>
+          </tr>`).join('');
+
+        body.querySelectorAll('.ver-btn').forEach((b) => b.addEventListener('click', async () => {
+          await FoodBridgeAPI.adminSetVerification(b.dataset.id, b.dataset.status);
+          FoodBridgeAPI.showToast('User verified!', 'success');
+          load();
+        }));
+        body.querySelectorAll('.act-btn').forEach((b) => b.addEventListener('click', async () => {
+          await FoodBridgeAPI.adminToggleActive(b.dataset.id);
+          FoodBridgeAPI.showToast('Account status toggled.', 'info');
+          load();
+        }));
+      }
+
+      document.querySelectorAll('#roleFilter button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#roleFilter button').forEach((b) => { b.classList.remove('btn-forest', 'active'); b.classList.add('btn-outline-secondary'); });
+          btn.classList.remove('btn-outline-secondary'); btn.classList.add('btn-forest', 'active');
+          filter = btn.dataset.role;
+          render();
+        });
+      });
+      load();
+    })();
+  </script>
+</body>
+</html>
