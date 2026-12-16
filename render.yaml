@@ -11,7 +11,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     plan: free
-    healthCheckPath: /api/public/stats
+    healthCheckPath: /api/public/health
     autoDeploy: true
     envVars:
       - key: PORT
