@@ -25,6 +25,6 @@ RUN groupadd --system spring && useradd --system --gid spring spring \
 COPY --from=build --chown=spring:spring /workspace/backend/target/foodbridge-backend-1.0.0.jar /app/app.jar
 
 USER spring:spring
-EXPOSE 8080
+EXPOSE 10000
 
-ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-Xms128m", "-Xmx256m", "-XX:+UseSerialGC", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/app.jar"]
