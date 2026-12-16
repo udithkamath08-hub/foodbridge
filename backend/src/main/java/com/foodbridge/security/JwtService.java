@@ -29,10 +29,12 @@ public class JwtService {
             this.signingKey = Jwts.SIG.HS256.key().build();
         } else {
             byte[] keyBytes;
+            String trimmed = secret.trim();
             try {
-                keyBytes = Decoders.BASE64.decode(secret.trim());
+                byte[] decoded = Decoders.BASE64.decode(trimmed);
+                keyBytes = decoded.length >= 32 ? decoded : trimmed.getBytes(StandardCharsets.UTF_8);
             } catch (Exception e) {
-                keyBytes = secret.trim().getBytes(StandardCharsets.UTF_8);
+                keyBytes = trimmed.getBytes(StandardCharsets.UTF_8);
             }
             this.signingKey = Keys.hmacShaKeyFor(keyBytes);
         }

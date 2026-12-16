@@ -1,0 +1,12 @@
+.git
+.vscode
+backend/target
+data
+backend/data
+uploads
+backend/uploads
+*.mv.db
+*.trace.db
+*.log
+.env
+.env.*
