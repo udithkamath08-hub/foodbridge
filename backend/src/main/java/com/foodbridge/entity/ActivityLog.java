@@ -1,7 +1,5 @@
 package com.foodbridge.entity;
 
-import com.foodbridge.enums.*;
-
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
