@@ -3,7 +3,6 @@ package com.foodbridge.service;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.foodbridge.dto.DashboardDtos.PlatformStats;
-import com.foodbridge.entity.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -58,9 +57,9 @@ public class AiChatService {
             String model
     ) {}
 
-    public ChatReply chat(String userMessage, String previousInteractionId, User actor) {
+    public ChatReply chat(String userMessage, String previousInteractionId, String actorRole, String actorIdentity) {
         PlatformStats stats = analyticsService.getPlatformStats();
-        String systemPrompt = buildSystemInstruction(stats, actor);
+        String systemPrompt = buildSystemInstruction(stats, actorRole, actorIdentity);
 
         if (apiKey.isBlank()) {
             return new ChatReply(localFallbackReply(userMessage, stats), null, "local-fallback", "rule-based");
@@ -144,9 +143,9 @@ public class AiChatService {
         return null;
     }
 
-    private String buildSystemInstruction(PlatformStats stats, User actor) {
-        String roleContext = actor != null
-                ? "The user is currently signed in as " + actor.getRole().name() + " (" + actor.getFullName() + ")."
+    private String buildSystemInstruction(PlatformStats stats, String actorRole, String actorIdentity) {
+        String roleContext = actorRole != null
+                ? "The user is currently signed in as " + actorRole + (actorIdentity != null ? " (" + actorIdentity + ")" : "") + "."
                 : "The user is browsing as a guest.";
         return """
                 You are BridgeBot, the friendly, concise AI assistant for FoodBridge — a Food Waste Redistribution Platform connecting food donors, verified NGOs, and volunteer couriers.

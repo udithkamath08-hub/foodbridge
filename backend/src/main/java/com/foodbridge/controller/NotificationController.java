@@ -27,7 +27,7 @@ public class NotificationController {
     public ResponseEntity<Map<String, Object>> list(Authentication auth) {
         User user = authService.getByEmail(auth.getName());
         List<NotificationDto> items = notificationService.getUserNotifications(user.getId());
-        long unread = notificationService.getUnreadCount(user.getId());
+        long unread = items.stream().filter(n -> !n.read()).count();
         return ResponseEntity.ok(Map.of("items", items, "unreadCount", unread));
     }
 

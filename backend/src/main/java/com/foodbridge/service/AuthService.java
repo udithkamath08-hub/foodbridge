@@ -6,6 +6,7 @@ import com.foodbridge.dto.AuthDtos.*;
 import com.foodbridge.entity.*;
 import com.foodbridge.exception.ApiException;
 import com.foodbridge.repository.*;
+import com.foodbridge.security.CustomUserDetailsService;
 import com.foodbridge.security.JwtService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,6 +23,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final NotificationService notificationService;
+    private final CustomUserDetailsService userDetailsService;
 
     public AuthService(
             UserRepository userRepository,
@@ -30,7 +32,8 @@ public class AuthService {
             VolunteerRepository volunteerRepository,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
-            NotificationService notificationService
+            NotificationService notificationService,
+            CustomUserDetailsService userDetailsService
     ) {
         this.userRepository = userRepository;
         this.donorRepository = donorRepository;
@@ -39,6 +42,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.notificationService = notificationService;
+        this.userDetailsService = userDetailsService;
     }
 
     @Transactional
@@ -60,6 +64,7 @@ public class AuthService {
         user.setCity(req.city() != null && !req.city().isBlank() ? req.city().trim() : "Bengaluru");
         user.setActive(true);
         User savedUser = userRepository.save(user);
+        userDetailsService.evict(savedUser.getEmail());
 
         String orgLabel = req.organizationName() != null && !req.organizationName().isBlank()
                 ? req.organizationName().trim() : savedUser.getFullName();
@@ -137,6 +142,7 @@ public class AuthService {
         if (req.address() != null) user.setAddress(req.address().trim());
         if (req.city() != null && !req.city().isBlank()) user.setCity(req.city().trim());
         User savedUser = userRepository.save(user);
+        userDetailsService.evict(savedUser.getEmail());
 
         if (savedUser.getRole() == Role.DONOR) {
             Donor donor = donorRepository.findByUserId(savedUser.getId()).orElseGet(() -> {

@@ -259,36 +259,54 @@ const FoodBridgeUI = (() => {
 
     if (user) {
       document.getElementById('fbLogoutBtn')?.addEventListener('click', () => {
+        sessionStorage.removeItem('fb_notif_cache');
         FoodBridgeAPI.clearSession();
         window.location.href = '/pages/index.html';
       });
-      loadNotifications();
+      loadNotifications(false);
+      document.querySelector('[aria-label="Notifications"]')?.addEventListener('click', () => loadNotifications(true));
       document.getElementById('fbMarkAllRead')?.addEventListener('click', async () => {
         await FoodBridgeAPI.markAllNotificationsRead();
-        loadNotifications();
+        sessionStorage.removeItem('fb_notif_cache');
+        loadNotifications(true);
       });
     }
   }
 
-  async function loadNotifications() {
+  function renderNotificationsDom(data) {
+    const badge = document.getElementById('fbNotifBadge');
+    const list = document.getElementById('fbNotifList');
+    if (!badge || !list) return;
+    const count = data.unreadCount || 0;
+    badge.textContent = count > 9 ? '9+' : count;
+    badge.classList.toggle('d-none', count <= 0);
+    const items = data.items || [];
+    const e = FoodBridgeAPI.escapeHtml;
+    list.innerHTML = items.length ? items.map((n) => `
+      <div class="list-group-item ${!n.read ? 'bg-forest-soft' : ''}">
+        <div class="d-flex justify-content-between">
+          <strong style="font-size:0.78rem;">${e(n.title)}</strong>
+          <span class="text-muted" style="font-size:0.68rem;">${timeAgo(n.createdAt)}</span>
+        </div>
+        <p class="mb-0 text-secondary mt-1" style="font-size:0.74rem;">${e(n.message)}</p>
+      </div>`).join('') : `<div class="p-3 text-center text-muted">No notifications yet.</div>`;
+  }
+
+  async function loadNotifications(force = false) {
     try {
+      if (!force) {
+        const raw = sessionStorage.getItem('fb_notif_cache');
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && (Date.now() - parsed.ts) < 25000) {
+            renderNotificationsDom(parsed.data);
+            return;
+          }
+        }
+      }
       const data = await FoodBridgeAPI.notifications();
-      const badge = document.getElementById('fbNotifBadge');
-      const list = document.getElementById('fbNotifList');
-      if (!badge || !list) return;
-      const count = data.unreadCount || 0;
-      badge.textContent = count > 9 ? '9+' : count;
-      badge.classList.toggle('d-none', count <= 0);
-      const items = data.items || [];
-      const e = FoodBridgeAPI.escapeHtml;
-      list.innerHTML = items.length ? items.map((n) => `
-        <div class="list-group-item ${!n.read ? 'bg-forest-soft' : ''}">
-          <div class="d-flex justify-content-between">
-            <strong style="font-size:0.78rem;">${e(n.title)}</strong>
-            <span class="text-muted" style="font-size:0.68rem;">${timeAgo(n.createdAt)}</span>
-          </div>
-          <p class="mb-0 text-secondary mt-1" style="font-size:0.74rem;">${e(n.message)}</p>
-        </div>`).join('') : `<div class="p-3 text-center text-muted">No notifications yet.</div>`;
+      sessionStorage.setItem('fb_notif_cache', JSON.stringify({ ts: Date.now(), data }));
+      renderNotificationsDom(data);
     } catch {}
   }
 

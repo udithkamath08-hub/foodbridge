@@ -1,9 +1,7 @@
 package com.foodbridge.controller;
 
-import com.foodbridge.entity.User;
 import com.foodbridge.security.AttemptLimiter;
 import com.foodbridge.service.AiChatService;
-import com.foodbridge.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -25,16 +23,13 @@ public class AiChatController {
     private static final Duration CHAT_WINDOW = Duration.ofMinutes(5);
 
     private final AiChatService aiChatService;
-    private final AuthService authService;
     private final AttemptLimiter attemptLimiter;
 
     public AiChatController(
             AiChatService aiChatService,
-            AuthService authService,
             AttemptLimiter attemptLimiter
     ) {
         this.aiChatService = aiChatService;
-        this.authService = authService;
         this.attemptLimiter = attemptLimiter;
     }
 
@@ -61,8 +56,16 @@ public class AiChatController {
         );
         attemptLimiter.recordFailure(callerKey, CHAT_WINDOW);
 
-        User actor = auth != null ? authService.getByEmail(auth.getName()) : null;
-        return ResponseEntity.ok(aiChatService.chat(dto.message().trim(), dto.previousInteractionId(), actor));
+        String actorRole = null;
+        String actorIdentity = null;
+        if (auth != null) {
+            actorIdentity = auth.getName();
+            actorRole = auth.getAuthorities().stream()
+                    .findFirst()
+                    .map(a -> a.getAuthority().replace("ROLE_", ""))
+                    .orElse(null);
+        }
+        return ResponseEntity.ok(aiChatService.chat(dto.message().trim(), dto.previousInteractionId(), actorRole, actorIdentity));
     }
 
     private String resolveClientIp(HttpServletRequest req) {

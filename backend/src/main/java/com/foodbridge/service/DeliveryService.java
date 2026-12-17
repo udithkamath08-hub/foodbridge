@@ -68,7 +68,7 @@ public class DeliveryService {
     }
 
     public DeliveryResponse getById(Long deliveryId, User actor) {
-        Delivery del = deliveryRepository.findById(deliveryId)
+        Delivery del = deliveryRepository.findByIdWithDetails(deliveryId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Delivery not found"));
         VolunteerAssignment va = del.getAssignment();
         boolean isAdmin = actor.getRole() == Role.ADMIN;
@@ -431,11 +431,17 @@ public class DeliveryService {
     }
 
     public List<VolunteerLeaderboardEntry> getLeaderboard() {
-        return volunteerRepository.findAll().stream()
+        List<Volunteer> volunteers = volunteerRepository.findAllWithUser();
+        List<Delivery> delivered = deliveryRepository.findByStatusOrderByCreatedAtDesc(DeliveryStatus.DELIVERED);
+        java.util.Map<Long, List<Delivery>> byVol = new java.util.HashMap<>();
+        for (Delivery d : delivered) {
+            if (d.getAssignment() != null && d.getAssignment().getVolunteer() != null) {
+                byVol.computeIfAbsent(d.getAssignment().getVolunteer().getId(), k -> new java.util.ArrayList<>()).add(d);
+            }
+        }
+        return volunteers.stream()
                 .map(v -> {
-                    List<Delivery> completed = deliveryRepository.findByAssignmentVolunteerIdOrderByUpdatedAtDesc(v.getId()).stream()
-                            .filter(d -> d.getStatus() == DeliveryStatus.DELIVERED)
-                            .toList();
+                    List<Delivery> completed = byVol.getOrDefault(v.getId(), List.of());
                     long meals = completed.stream()
                             .mapToLong(d -> d.getAssignment().getRequest().getRequestedServings())
                             .sum();

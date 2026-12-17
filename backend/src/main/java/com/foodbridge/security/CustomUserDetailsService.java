@@ -9,11 +9,18 @@ import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 
+    private static final long CACHE_TTL_MS = 60_000L;
+
+    private record CachedDetails(UserDetails details, long loadedAtMs) {}
+
     private final UserRepository userRepository;
+    private final ConcurrentHashMap<String, CachedDetails> cache = new ConcurrentHashMap<>();
 
     public CustomUserDetailsService(UserRepository userRepository) {
         this.userRepository = userRepository;
@@ -21,14 +28,29 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
+        String key = email != null ? email.trim().toLowerCase(Locale.ROOT) : "";
+        CachedDetails hit = cache.get(key);
+        long now = System.currentTimeMillis();
+        if (hit != null && (now - hit.loadedAtMs()) < CACHE_TTL_MS) {
+            return hit.details();
+        }
+
         User user = userRepository.findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
 
-        return org.springframework.security.core.userdetails.User.builder()
+        UserDetails details = org.springframework.security.core.userdetails.User.builder()
                 .username(user.getEmail())
                 .password(user.getPasswordHash())
                 .disabled(!user.isActive())
                 .authorities(List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())))
                 .build();
+        cache.put(key, new CachedDetails(details, now));
+        return details;
+    }
+
+    public void evict(String email) {
+        if (email != null) {
+            cache.remove(email.trim().toLowerCase(Locale.ROOT));
+        }
     }
 }

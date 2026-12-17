@@ -84,7 +84,9 @@
       FoodBridgeUI.renderNavbar(user, true);
       FoodBridgeUI.renderRoleSidebar('ADMIN');
 
-      const [s, logs] = await Promise.all([FoodBridgeAPI.adminStats(), FoodBridgeAPI.adminActivity()]);
+      const dash = await FoodBridgeAPI.adminDashboard();
+      const s = dash.stats;
+      const logs = dash.recentActivity || [];
       document.getElementById('kTotalDonations').textContent = s.totalListings;
       document.getElementById('kWeight').textContent = `${s.totalFoodWeightKg} kg`;
       document.getElementById('kDeliveries').textContent = s.completedDeliveries;
