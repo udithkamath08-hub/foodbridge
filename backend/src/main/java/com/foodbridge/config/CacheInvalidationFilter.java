@@ -6,6 +6,7 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -23,11 +24,14 @@ public class CacheInvalidationFilter extends OncePerRequestFilter {
     private static final Set<String> MUTATING_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
 
     private final ReadCacheService readCacheService;
-    private final AnalyticsService analyticsService;
+    private final ObjectProvider<AnalyticsService> analyticsServiceProvider;
 
-    public CacheInvalidationFilter(ReadCacheService readCacheService, AnalyticsService analyticsService) {
+    public CacheInvalidationFilter(
+            ReadCacheService readCacheService,
+            ObjectProvider<AnalyticsService> analyticsServiceProvider
+    ) {
         this.readCacheService = readCacheService;
-        this.analyticsService = analyticsService;
+        this.analyticsServiceProvider = analyticsServiceProvider;
     }
 
     @Override
@@ -50,7 +54,10 @@ public class CacheInvalidationFilter extends OncePerRequestFilter {
                 && response.getStatus() >= 200
                 && response.getStatus() < 400) {
             readCacheService.invalidateAll();
-            analyticsService.invalidateStatsCache();
+            AnalyticsService analytics = analyticsServiceProvider.getIfAvailable();
+            if (analytics != null) {
+                analytics.invalidateStatsCache();
+            }
         }
     }
 }

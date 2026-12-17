@@ -31,7 +31,7 @@ public class AiChatService {
 
     private final AnalyticsService analyticsService;
     private final ObjectMapper objectMapper;
-    private final HttpClient httpClient;
+    private volatile HttpClient httpClient;
     private final String apiKey;
     private final String model;
 
@@ -45,9 +45,20 @@ public class AiChatService {
         this.objectMapper = objectMapper;
         this.apiKey = apiKey != null ? apiKey.trim() : "";
         this.model = (model != null && !model.isBlank()) ? model.trim() : "gemini-3.5-flash-lite";
-        this.httpClient = HttpClient.newBuilder()
-                .connectTimeout(Duration.ofSeconds(10))
-                .build();
+    }
+
+    private HttpClient client() {
+        HttpClient c = this.httpClient;
+        if (c == null) {
+            synchronized (this) {
+                c = this.httpClient;
+                if (c == null) {
+                    c = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+                    this.httpClient = c;
+                }
+            }
+        }
+        return c;
     }
 
     public record ChatReply(
@@ -86,7 +97,7 @@ public class AiChatService {
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
                     .build();
 
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = client().send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
                 JsonNode root = objectMapper.readTree(response.body());
                 String text = extractReplyText(root);
@@ -122,7 +133,7 @@ public class AiChatService {
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
                     .build();
 
-            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = client().send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
                 JsonNode root = objectMapper.readTree(response.body());
                 String text = extractReplyText(root);

@@ -9,8 +9,6 @@ import com.foodbridge.exception.ApiException;
 import com.foodbridge.repository.*;
 import com.foodbridge.security.CustomUserDetailsService;
 import jakarta.persistence.EntityManager;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -69,17 +67,6 @@ public class AnalyticsService {
         this.notificationService = notificationService;
         this.datasetService = datasetService;
         this.userDetailsService = userDetailsService;
-    }
-
-    @EventListener(ApplicationReadyEvent.class)
-    public void warmStatsCacheAsync() {
-        CompletableFuture.runAsync(() -> {
-            try {
-                computeAndStoreStats();
-            } catch (Exception ignored) {
-                // Non-fatal warmup
-            }
-        });
     }
 
     public void invalidateStatsCache() {

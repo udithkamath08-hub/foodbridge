@@ -30,7 +30,7 @@ public class AlertDispatchService {
     private static final Logger log = LoggerFactory.getLogger(AlertDispatchService.class);
 
     private final ObjectMapper objectMapper;
-    private final HttpClient httpClient;
+    private volatile HttpClient httpClient;
 
     private final String brevoApiKey;
     private final String resendApiKey;
@@ -62,7 +62,20 @@ public class AlertDispatchService {
         this.twilioToken = trim(twilioToken);
         this.twilioFrom = trim(twilioFrom);
         this.fast2smsApiKey = trim(fast2smsApiKey);
-        this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+    }
+
+    private HttpClient client() {
+        HttpClient c = this.httpClient;
+        if (c == null) {
+            synchronized (this) {
+                c = this.httpClient;
+                if (c == null) {
+                    c = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(8)).build();
+                    this.httpClient = c;
+                }
+            }
+        }
+        return c;
     }
 
     private String trim(String v) {
@@ -142,7 +155,7 @@ public class AlertDispatchService {
                     .header("Accept", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
                     .build();
-            HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> res = client().send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() >= 200 && res.statusCode() < 300) {
                 return true;
             }
@@ -169,7 +182,7 @@ public class AlertDispatchService {
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
                     .build();
-            HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> res = client().send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() >= 200 && res.statusCode() < 300) {
                 return true;
             }
@@ -193,7 +206,7 @@ public class AlertDispatchService {
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(form))
                     .build();
-            HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> res = client().send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() >= 200 && res.statusCode() < 300) {
                 return true;
             }
@@ -223,7 +236,7 @@ public class AlertDispatchService {
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
                     .build();
-            HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> res = client().send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() >= 200 && res.statusCode() < 300) {
                 return true;
             }

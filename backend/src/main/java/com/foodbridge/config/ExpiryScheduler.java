@@ -1,21 +1,24 @@
 package com.foodbridge.config;
 
 import com.foodbridge.service.FoodListingService;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
+@Lazy(false)
 public class ExpiryScheduler {
 
-    private final FoodListingService listingService;
+    private final ObjectProvider<FoodListingService> listingServiceProvider;
 
-    public ExpiryScheduler(FoodListingService listingService) {
-        this.listingService = listingService;
+    public ExpiryScheduler(ObjectProvider<FoodListingService> listingServiceProvider) {
+        this.listingServiceProvider = listingServiceProvider;
     }
 
-    // Runs every 3 minutes to issue 2-hour expiry alerts and expire past-deadline donations
-    @Scheduled(fixedRate = 180_000)
+    // Wait 60s after boot before first run so cloud cold-starts bind port immediately
+    @Scheduled(fixedRate = 180_000, initialDelay = 60_000)
     public void runAutomatedExpiryAndAlerts() {
-        listingService.processExpiryAndAlerts();
+        listingServiceProvider.getObject().processExpiryAndAlerts();
     }
 }

@@ -19,12 +19,15 @@ WORKDIR /app
 
 # Create non-root user and runtime directories for H2 data & image uploads
 RUN groupadd --system spring && useradd --system --gid spring spring \
-    && mkdir -p /app/data /app/uploads \
+    && mkdir -p /app/data /app/uploads /app/extracted \
     && chown -R spring:spring /app
 
-COPY --from=build --chown=spring:spring /workspace/backend/target/foodbridge-backend-1.0.0.jar /app/app.jar
+COPY --from=build --chown=spring:spring /workspace/backend/target/foodbridge-backend-1.0.0.jar /tmp/app.jar
+RUN java -Djarmode=tools -jar /tmp/app.jar extract --destination /app/extracted \
+    && rm -f /tmp/app.jar \
+    && chown -R spring:spring /app/extracted
 
 USER spring:spring
 EXPOSE 10000
 
-ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-Xms128m", "-Xmx256m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-Xms128m", "-Xmx320m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/extracted/app.jar"]

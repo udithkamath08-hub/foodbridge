@@ -2,6 +2,7 @@ package com.foodbridge.security;
 
 import com.foodbridge.entity.User;
 import com.foodbridge.repository.UserRepository;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -19,11 +20,11 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     private record CachedDetails(UserDetails details, long loadedAtMs) {}
 
-    private final UserRepository userRepository;
+    private final ObjectProvider<UserRepository> userRepositoryProvider;
     private final ConcurrentHashMap<String, CachedDetails> cache = new ConcurrentHashMap<>();
 
-    public CustomUserDetailsService(UserRepository userRepository) {
-        this.userRepository = userRepository;
+    public CustomUserDetailsService(ObjectProvider<UserRepository> userRepositoryProvider) {
+        this.userRepositoryProvider = userRepositoryProvider;
     }
 
     @Override
@@ -35,7 +36,7 @@ public class CustomUserDetailsService implements UserDetailsService {
             return hit.details();
         }
 
-        User user = userRepository.findByEmailIgnoreCase(email)
+        User user = userRepositoryProvider.getObject().findByEmailIgnoreCase(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + email));
 
         UserDetails details = org.springframework.security.core.userdetails.User.builder()
