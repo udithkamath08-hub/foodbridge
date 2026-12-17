@@ -30,6 +30,7 @@ public class AdminController {
     private final ComplaintService complaintService;
     private final NotificationService notificationService;
     private final AuthService authService;
+    private final ReadCacheService readCacheService;
 
     public AdminController(
             AnalyticsService analyticsService,
@@ -38,7 +39,8 @@ public class AdminController {
             DeliveryService deliveryService,
             ComplaintService complaintService,
             NotificationService notificationService,
-            AuthService authService
+            AuthService authService,
+            ReadCacheService readCacheService
     ) {
         this.analyticsService = analyticsService;
         this.listingService = listingService;
@@ -47,6 +49,7 @@ public class AdminController {
         this.complaintService = complaintService;
         this.notificationService = notificationService;
         this.authService = authService;
+        this.readCacheService = readCacheService;
     }
 
     @GetMapping("/stats")
@@ -56,7 +59,7 @@ public class AdminController {
 
     @GetMapping("/users")
     public ResponseEntity<List<UserSummary>> users() {
-        return ResponseEntity.ok(analyticsService.getAllUsers());
+        return ResponseEntity.ok(readCacheService.getOrLoad("admin:users", analyticsService::getAllUsers));
     }
 
     @PatchMapping("/users/{id}/verification")
@@ -77,17 +80,18 @@ public class AdminController {
 
     @GetMapping("/listings")
     public ResponseEntity<List<ListingResponse>> allListings() {
-        return ResponseEntity.ok(listingService.browseAvailable(null, null, null, null, true));
+        return ResponseEntity.ok(readCacheService.getOrLoad("admin:listings",
+                () -> listingService.browseAvailable(null, null, null, null, true)));
     }
 
     @GetMapping("/requests")
     public ResponseEntity<List<FoodRequestResponse>> allRequests() {
-        return ResponseEntity.ok(requestService.getAllRequests());
+        return ResponseEntity.ok(readCacheService.getOrLoad("admin:requests", requestService::getAllRequests));
     }
 
     @GetMapping("/deliveries")
     public ResponseEntity<List<DeliveryResponse>> allDeliveries() {
-        return ResponseEntity.ok(deliveryService.getAllTasks());
+        return ResponseEntity.ok(readCacheService.getOrLoad("admin:deliveries", deliveryService::getAllTasks));
     }
 
     @PostMapping("/deliveries/{id}/assign")
@@ -103,7 +107,7 @@ public class AdminController {
 
     @GetMapping("/complaints")
     public ResponseEntity<List<ComplaintResponse>> allComplaints() {
-        return ResponseEntity.ok(complaintService.getAllComplaints());
+        return ResponseEntity.ok(readCacheService.getOrLoad("admin:complaints", complaintService::getAllComplaints));
     }
 
     @PatchMapping("/complaints/{id}")
@@ -118,6 +122,6 @@ public class AdminController {
 
     @GetMapping("/activity")
     public ResponseEntity<List<ActivityLogDto>> activity() {
-        return ResponseEntity.ok(notificationService.getRecentActivity());
+        return ResponseEntity.ok(readCacheService.getOrLoad("admin:activity", notificationService::getRecentActivity));
     }
 }

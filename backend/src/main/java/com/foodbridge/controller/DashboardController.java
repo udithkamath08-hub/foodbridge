@@ -28,6 +28,7 @@ public class DashboardController {
     private final DeliveryService deliveryService;
     private final AnalyticsService analyticsService;
     private final NotificationService notificationService;
+    private final ReadCacheService readCacheService;
 
     public DashboardController(
             AuthService authService,
@@ -35,7 +36,8 @@ public class DashboardController {
             FoodRequestService requestService,
             DeliveryService deliveryService,
             AnalyticsService analyticsService,
-            NotificationService notificationService
+            NotificationService notificationService,
+            ReadCacheService readCacheService
     ) {
         this.authService = authService;
         this.listingService = listingService;
@@ -43,6 +45,7 @@ public class DashboardController {
         this.deliveryService = deliveryService;
         this.analyticsService = analyticsService;
         this.notificationService = notificationService;
+        this.readCacheService = readCacheService;
     }
 
     @GetMapping("/donor")
@@ -132,7 +135,7 @@ public class DashboardController {
     public ResponseEntity<Map<String, Object>> adminDashboard() {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("stats", analyticsService.getPlatformStats());
-        payload.put("recentActivity", notificationService.getRecentActivity());
+        payload.put("recentActivity", readCacheService.getOrLoad("admin:activity", notificationService::getRecentActivity));
         return ResponseEntity.ok(payload);
     }
 }

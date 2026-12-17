@@ -82,6 +82,10 @@ public class AnalyticsService {
         });
     }
 
+    public void invalidateStatsCache() {
+        this.cachedStatsAtMs = 0L;
+    }
+
     public PlatformStats getPlatformStats() {
         long nowMs = System.currentTimeMillis();
         PlatformStats snap = this.cachedStats;

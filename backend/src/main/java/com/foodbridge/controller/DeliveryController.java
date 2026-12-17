@@ -18,10 +18,16 @@ public class DeliveryController {
 
     private final DeliveryService deliveryService;
     private final AuthService authService;
+    private final com.foodbridge.service.ReadCacheService readCacheService;
 
-    public DeliveryController(DeliveryService deliveryService, AuthService authService) {
+    public DeliveryController(
+            DeliveryService deliveryService,
+            AuthService authService,
+            com.foodbridge.service.ReadCacheService readCacheService
+    ) {
         this.deliveryService = deliveryService;
         this.authService = authService;
+        this.readCacheService = readCacheService;
     }
 
     @GetMapping("/open")
@@ -85,6 +91,6 @@ public class DeliveryController {
 
     @GetMapping("/leaderboard")
     public ResponseEntity<List<VolunteerLeaderboardEntry>> leaderboard() {
-        return ResponseEntity.ok(deliveryService.getLeaderboard());
+        return ResponseEntity.ok(readCacheService.getOrLoad("deliveries:leaderboard", deliveryService::getLeaderboard));
     }
 }

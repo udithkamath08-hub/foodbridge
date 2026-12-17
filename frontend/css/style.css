@@ -189,6 +189,15 @@ body {
   --bs-table-hover-bg: rgba(34, 197, 94, 0.06);
   --bs-table-striped-bg: rgba(255, 255, 255, 0.02);
 }
+.table-light,
+.table > thead.table-light,
+.table > thead.table-light > tr > th {
+  --bs-table-bg: #131c2e !important;
+  --bs-table-color: #94a3b8 !important;
+  background-color: #131c2e !important;
+  color: #94a3b8 !important;
+  border-color: var(--fb-border-strong) !important;
+}
 .table thead th {
   color: #94a3b8;
   font-weight: 700;

@@ -43,10 +43,33 @@ const FoodBridgeAPI = (() => {
     }
   }
 
+  const FB_GET_CACHE_PREFIX = 'fb_get_cache:';
+  const FB_GET_CACHE_TTL_MS = 20 * 1000;
+
+  function clearGetCache() {
+    try {
+      const keys = [];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const k = sessionStorage.key(i);
+        if (k && k.startsWith(FB_GET_CACHE_PREFIX)) keys.push(k);
+      }
+      keys.forEach((k) => sessionStorage.removeItem(k));
+    } catch {}
+  }
+
+  function isCacheableGet(path) {
+    return path.startsWith('/admin/')
+      || path.startsWith('/dashboard/')
+      || path === '/ngos'
+      || path === '/deliveries/leaderboard'
+      || path === '/public/stats';
+  }
+
   function clearSession() {
     localStorage.removeItem(FB_TOKEN_KEY);
     localStorage.removeItem(FB_USER_KEY);
     localStorage.removeItem(FB_USER_SYNC_KEY);
+    clearGetCache();
   }
 
   function roleDashboardUrl(role) {
@@ -118,7 +141,22 @@ const FoodBridgeAPI = (() => {
     }
   }
 
-  async function request(path, { method = 'GET', body = null, isFormData = false, silentError = false, skipAuthRedirect = false } = {}) {
+  async function request(path, { method = 'GET', body = null, isFormData = false, silentError = false, skipAuthRedirect = false, noCache = false } = {}) {
+    const upperMethod = (method || 'GET').toUpperCase();
+    const canCache = upperMethod === 'GET' && !noCache && isCacheableGet(path);
+    const cacheKey = FB_GET_CACHE_PREFIX + path;
+    if (canCache) {
+      try {
+        const raw = sessionStorage.getItem(cacheKey);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && (Date.now() - parsed.ts) < FB_GET_CACHE_TTL_MS) {
+            return parsed.data;
+          }
+        }
+      } catch {}
+    }
+
     const headers = {};
     const token = getToken();
     if (token) headers['Authorization'] = `Bearer ${token}`;
@@ -130,7 +168,7 @@ const FoodBridgeAPI = (() => {
     let response;
     try {
       response = await fetch(`/api${path}`, {
-        method,
+        method: upperMethod,
         headers,
         body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
       });
@@ -169,6 +207,11 @@ const FoodBridgeAPI = (() => {
       err.status = response.status;
       err.data = data;
       throw err;
+    }
+    if (upperMethod !== 'GET' && !path.startsWith('/ai/') && !path.startsWith('/public/datasets/')) {
+      clearGetCache();
+    } else if (canCache) {
+      try { sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data })); } catch {}
     }
     return data;
   }

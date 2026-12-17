@@ -7,6 +7,7 @@ import com.foodbridge.enums.VerificationStatus;
 import com.foodbridge.exception.ApiException;
 import com.foodbridge.service.AnalyticsService;
 import com.foodbridge.service.AuthService;
+import com.foodbridge.service.ReadCacheService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -26,15 +27,17 @@ public class NgoController {
 
     private final AnalyticsService analyticsService;
     private final AuthService authService;
+    private final ReadCacheService readCacheService;
 
-    public NgoController(AnalyticsService analyticsService, AuthService authService) {
+    public NgoController(AnalyticsService analyticsService, AuthService authService, ReadCacheService readCacheService) {
         this.analyticsService = analyticsService;
         this.authService = authService;
+        this.readCacheService = readCacheService;
     }
 
     @GetMapping
     public ResponseEntity<List<NgoSummary>> listNgos(Authentication auth) {
-        List<NgoSummary> list = analyticsService.getAllNgos();
+        List<NgoSummary> list = readCacheService.getOrLoad("ngos:all", analyticsService::getAllNgos);
         return ResponseEntity.ok(isAdmin(auth) ? list : list.stream().map(NgoSummary::publicView).toList());
     }
 
