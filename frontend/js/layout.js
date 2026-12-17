@@ -431,9 +431,118 @@ const FoodBridgeUI = (() => {
     new window.bootstrap.Modal(modalEl).show();
   }
 
+  function mountAiChatWidget() {
+    if (typeof document === 'undefined' || !document.body || document.getElementById('fbAiFab')) return;
+    let previousInteractionId = null;
+
+    const fab = document.createElement('button');
+    fab.id = 'fbAiFab';
+    fab.type = 'button';
+    fab.className = 'fb-ai-fab';
+    fab.setAttribute('aria-label', 'Open BridgeBot AI Assistant');
+    fab.title = 'Ask BridgeBot AI';
+    fab.innerHTML = '<i class="bi bi-stars"></i>';
+
+    const panel = document.createElement('section');
+    panel.id = 'fbAiPanel';
+    panel.className = 'fb-ai-panel d-none';
+    panel.setAttribute('aria-label', 'BridgeBot AI Chat');
+    panel.innerHTML = `
+      <div class="fb-ai-header">
+        <div class="d-flex align-items-center gap-2">
+          <span class="fb-brand-icon" style="width:32px;height:32px;font-size:0.95rem;"><i class="bi bi-stars"></i></span>
+          <div class="lh-1">
+            <div class="fw-bold small text-white">BridgeBot AI</div>
+            <span id="fbAiBadge" class="text-forest" style="font-size:0.65rem;">Powered by Gemini · Live Platform Context</span>
+          </div>
+        </div>
+        <button type="button" id="fbAiClose" class="btn btn-sm btn-outline-secondary border-0 rounded-circle" aria-label="Close AI Chat">
+          <i class="bi bi-x-lg"></i>
+        </button>
+      </div>
+      <div id="fbAiMessages" class="fb-ai-messages">
+        <div class="fb-ai-msg bot">Hi! I'm <strong>BridgeBot</strong>, your FoodBridge AI assistant. Ask me about posting surplus food, USDA FoodKeeper safety tips, allergen checks, QR verification, or live sustainability impact!</div>
+      </div>
+      <div id="fbAiChips" class="fb-ai-chips">
+        <button type="button" class="fb-ai-chip" data-q="What is FoodBridge's live environmental impact right now?">Live impact</button>
+        <button type="button" class="fb-ai-chip" data-q="What are safe storage temperatures and shelf-life tips for cooked meals and dairy?">Food safety tips</button>
+        <button type="button" class="fb-ai-chip" data-q="How does QR code and PIN verification work for volunteers?">QR verification</button>
+        <button type="button" class="fb-ai-chip" data-q="How do I download a Donor Sustainability Impact Certificate?">Impact PDF</button>
+      </div>
+      <form id="fbAiForm" class="fb-ai-form">
+        <input type="text" id="fbAiInput" class="form-control form-control-sm rounded-3" placeholder="Ask BridgeBot anything..." maxlength="1000" autocomplete="off" required />
+        <button type="submit" id="fbAiSend" class="btn btn-forest btn-sm rounded-3 px-3" aria-label="Send message">
+          <i class="bi bi-send-fill"></i>
+        </button>
+      </form>`;
+
+    document.body.appendChild(panel);
+    document.body.appendChild(fab);
+
+    const msgs = panel.querySelector('#fbAiMessages');
+    const input = panel.querySelector('#fbAiInput');
+    const sendBtn = panel.querySelector('#fbAiSend');
+    const chips = panel.querySelector('#fbAiChips');
+
+    const appendMsg = (text, role) => {
+      const div = document.createElement('div');
+      div.className = `fb-ai-msg ${role}`;
+      div.textContent = text;
+      msgs.appendChild(div);
+      msgs.scrollTop = msgs.scrollHeight;
+      return div;
+    };
+
+    const sendQuestion = async (question) => {
+      const clean = question.trim();
+      if (!clean) return;
+      if (chips) chips.classList.add('d-none');
+      appendMsg(clean, 'user');
+      input.value = '';
+      sendBtn.disabled = true;
+      const typing = appendMsg('Thinking...', 'bot');
+      try {
+        const res = await FoodBridgeAPI.aiChat(clean, previousInteractionId);
+        typing.textContent = res.reply || 'Sorry, I could not generate a reply right now.';
+        if (res.interactionId) previousInteractionId = res.interactionId;
+        const badge = panel.querySelector('#fbAiBadge');
+        if (badge && res.provider === 'gemini') {
+          badge.textContent = `Gemini (${res.model}) · Live Platform Context`;
+        }
+      } catch (err) {
+        typing.textContent = err.message || 'Unable to reach BridgeBot right now. Please try again shortly.';
+      } finally {
+        sendBtn.disabled = false;
+        msgs.scrollTop = msgs.scrollHeight;
+        input.focus();
+      }
+    };
+
+    fab.addEventListener('click', () => {
+      const hidden = panel.classList.toggle('d-none');
+      if (!hidden) input.focus();
+    });
+    panel.querySelector('#fbAiClose').addEventListener('click', () => panel.classList.add('d-none'));
+    panel.querySelector('#fbAiForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendQuestion(input.value);
+    });
+    panel.querySelectorAll('.fb-ai-chip').forEach((c) => {
+      c.addEventListener('click', () => sendQuestion(c.dataset.q || c.textContent));
+    });
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', mountAiChatWidget);
+    } else {
+      mountAiChatWidget();
+    }
+  }
+
   return {
     CATEGORY_LABELS, DIETARY_LABELS, FALLBACK_FOOD_IMG, TRACKING_STAGES,
     statusBadge, expiryBadge, renderTrackingStepper, formatDateTime, timeAgo,
-    googleMapsUrl, googleMapsDirectionsUrl, renderNavbar, renderRoleSidebar, renderFooter, loadNotifications, showQrModal, loadAuthenticatedQr,
+    googleMapsUrl, googleMapsDirectionsUrl, renderNavbar, renderRoleSidebar, renderFooter, loadNotifications, showQrModal, loadAuthenticatedQr, mountAiChatWidget,
   };
 })();

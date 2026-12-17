@@ -512,4 +512,80 @@ class FoodBridgeIntegrationTest {
                                 "password", "ValidPass@123"))))
                 .andExpect(status().isTooManyRequests());
     }
+
+    @Test
+    void testDatasetsDistancePdfCsvAndAiChat() throws Exception {
+        String donorToken = loginAndGetToken("donor@foodbridge.org", "Donor@123");
+        String ngoToken = loginAndGetToken("ngo@foodbridge.org", "Ngo@123");
+        String adminToken = loginAndGetToken("admin@foodbridge.org", "Admin@123");
+
+        // 1. Lightweight health endpoint & food science datasets
+        mockMvc.perform(get("/api/public/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"));
+
+        mockMvc.perform(get("/api/public/datasets/food-safety"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(6));
+
+        mockMvc.perform(post("/api/public/datasets/analyze")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "category", "DAIRY",
+                                "weightKg", 10.0,
+                                "ingredients", "Fresh milk, paneer, wheat bread, roasted cashews"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.co2eSavedKg").value(45.0))
+                .andExpect(jsonPath("$.waterSavedLiters").value(10200.0))
+                .andExpect(jsonPath("$.recommendedShelfLifeHours").value(12))
+                .andExpect(jsonPath("$.detectedAllergens", org.hamcrest.Matchers.hasItems("Dairy", "Gluten (Wheat)", "Tree Nuts")));
+
+        // 2. Real Haversine distance on Smart NGO Matches + waterSavedLiters in stats
+        mockMvc.perform(get("/api/donations/1/matches").header("Authorization", "Bearer " + donorToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].distanceKm").isNumber())
+                .andExpect(jsonPath("$[0].latitude").isNumber());
+
+        mockMvc.perform(get("/api/public/stats"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.waterSavedLiters").isNumber());
+
+        // 3. OpenPDF Donor Impact Certificate (Donor/Admin allowed, NGO forbidden)
+        mockMvc.perform(get("/api/reports/donor/certificate.pdf").header("Authorization", "Bearer " + ngoToken))
+                .andExpect(status().isForbidden());
+
+        byte[] pdfBytes = mockMvc.perform(get("/api/reports/donor/certificate.pdf").header("Authorization", "Bearer " + donorToken))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andReturn().getResponse().getContentAsByteArray();
+        assertThat(new String(pdfBytes, 0, 5)).isEqualTo("%PDF-");
+
+        // 4. Admin CSV exports (Admin allowed, Donor forbidden)
+        mockMvc.perform(get("/api/reports/export/donations.csv").header("Authorization", "Bearer " + donorToken))
+                .andExpect(status().isForbidden());
+
+        String csv = mockMvc.perform(get("/api/reports/export/donations.csv").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(csv).startsWith("ID,Title,Donor,Category");
+
+        mockMvc.perform(get("/api/reports/export/users.csv").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/reports/export/deliveries.csv").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        // 5. AI Chat endpoint (returns grounded reply; rejects blank prompt with 400)
+        mockMvc.perform(post("/api/ai/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("message", ""))))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/ai/chat")
+                        .header("Authorization", "Bearer " + donorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("message", "What is our live CO2 and water impact?"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").isNotEmpty());
+    }
 }

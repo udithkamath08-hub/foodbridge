@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -35,7 +34,7 @@ public class DeliveryService {
     private final NotificationService notificationService;
     private final JwtService jwtService;
     private final AttemptLimiter attemptLimiter;
-    private final SecureRandom random = new SecureRandom();
+    private final FoodScienceDatasetService datasetService;
 
     public DeliveryService(
             DeliveryRepository deliveryRepository,
@@ -45,7 +44,8 @@ public class DeliveryService {
             FoodRequestService requestService,
             NotificationService notificationService,
             JwtService jwtService,
-            AttemptLimiter attemptLimiter
+            AttemptLimiter attemptLimiter,
+            FoodScienceDatasetService datasetService
     ) {
         this.deliveryRepository = deliveryRepository;
         this.assignmentRepository = assignmentRepository;
@@ -55,6 +55,16 @@ public class DeliveryService {
         this.notificationService = notificationService;
         this.jwtService = jwtService;
         this.attemptLimiter = attemptLimiter;
+        this.datasetService = datasetService;
+    }
+
+    private DeliveryResponse toResponse(Delivery d, boolean includeCode) {
+        FoodDonation donation = d.getAssignment().getRequest().getDonation();
+        FoodScienceDatasetService.GeoPoint pickup = datasetService.resolveCoordinates(
+                donation.getLatitude(), donation.getLongitude(), d.getPickupAddress(), d.getCity());
+        FoodScienceDatasetService.GeoPoint dropoff = datasetService.resolveCoordinates(
+                null, null, d.getDropoffAddress(), d.getAssignment().getRequest().getDropoffCity());
+        return DeliveryResponse.from(d, includeCode, pickup.lat(), pickup.lng(), dropoff.lat(), dropoff.lng());
     }
 
     public DeliveryResponse getById(Long deliveryId, User actor) {
@@ -71,13 +81,13 @@ public class DeliveryService {
             throw new ApiException(HttpStatus.FORBIDDEN, "You are not authorized to access this delivery record");
         }
         boolean showCode = isAdmin || isNgoOwner || isDonorOwner;
-        return DeliveryResponse.from(del, showCode);
+        return toResponse(del, showCode);
     }
 
     public List<DeliveryResponse> getOpenTasks(String city) {
         return deliveryRepository.findByStatusOrderByCreatedAtDesc(DeliveryStatus.OPEN).stream()
                 .filter(d -> city == null || city.isBlank() || (d.getCity() != null && d.getCity().equalsIgnoreCase(city.trim())))
-                .map(d -> DeliveryResponse.from(d, false))
+                .map(d -> toResponse(d, false))
                 .toList();
     }
 
@@ -85,13 +95,13 @@ public class DeliveryService {
         Volunteer vol = volunteerRepository.findByUserId(user.getId())
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Volunteer profile not found"));
         return deliveryRepository.findByAssignmentVolunteerIdOrderByUpdatedAtDesc(vol.getId()).stream()
-                .map(d -> DeliveryResponse.from(d, false))
+                .map(d -> toResponse(d, false))
                 .toList();
     }
 
     public List<DeliveryResponse> getAllTasks() {
         return deliveryRepository.findAllByOrderByCreatedAtDesc().stream()
-                .map(d -> DeliveryResponse.from(d, true))
+                .map(d -> toResponse(d, true))
                 .toList();
     }
 
@@ -129,7 +139,12 @@ public class DeliveryService {
             d.setPickupAddress(req.getDonation().getPickupAddress());
             d.setDropoffAddress(req.getDropoffAddress());
             d.setCity(req.getDonation().getCity());
-            d.setEstimatedDistanceKm(Math.round((2.5 + random.nextDouble() * 7.5) * 10.0) / 10.0);
+            FoodScienceDatasetService.GeoPoint pickupPt = datasetService.resolveCoordinates(
+                    req.getDonation().getLatitude(), req.getDonation().getLongitude(),
+                    req.getDonation().getPickupAddress(), req.getDonation().getCity());
+            FoodScienceDatasetService.GeoPoint dropoffPt = datasetService.resolveCoordinates(
+                    null, null, req.getDropoffAddress(), req.getDropoffCity());
+            d.setEstimatedDistanceKm(datasetService.haversineKm(pickupPt, dropoffPt));
             d.setQrVerificationToken("FB-REQ-" + req.getId() + "-" + req.getHandoverCode());
             return deliveryRepository.save(d);
         });
@@ -226,7 +241,7 @@ public class DeliveryService {
         notificationService.logActivity(actor, "VOLUNTEER_ASSIGNED",
                 "Assigned volunteer " + volUser.getFullName() + " to delivery #" + delivery.getId());
 
-        return DeliveryResponse.from(saved, actor.getRole() != Role.VOLUNTEER);
+        return toResponse(saved, actor.getRole() != Role.VOLUNTEER);
     }
 
     @Transactional
@@ -353,7 +368,7 @@ public class DeliveryService {
         }
 
         Delivery saved = deliveryRepository.save(delivery);
-        return DeliveryResponse.from(saved, actor.getRole() != Role.VOLUNTEER);
+        return toResponse(saved, actor.getRole() != Role.VOLUNTEER);
     }
 
     private void validateHandoverVerification(

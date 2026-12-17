@@ -22,7 +22,10 @@
           <span class="text-forest fw-bold text-uppercase small" id="donorOrgTag">Donor Portal</span>
           <h1 class="font-display h3 fw-bold mb-0">Donor Dashboard</h1>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" id="certPdfBtn" class="btn btn-outline-success btn-sm rounded-3">
+            <i class="bi bi-file-earmark-pdf me-1"></i> Impact Certificate (PDF)
+          </button>
           <a href="/pages/donor-donations.html" class="btn btn-outline-secondary btn-sm rounded-3">My Donations</a>
           <a href="/pages/donor-add-donation.html" class="btn btn-forest btn-sm rounded-3 px-3">
             <i class="bi bi-plus-lg me-1"></i> Add Food Donation
@@ -53,6 +56,7 @@
       FoodBridgeUI.renderNavbar(user, true);
       FoodBridgeUI.renderRoleSidebar('DONOR');
       document.getElementById('donorOrgTag').textContent = `Donor Portal · ${user.organizationName || user.fullName}`;
+      document.getElementById('certPdfBtn').addEventListener('click', () => FoodBridgeAPI.downloadDonorCertificate());
 
       async function load() {
         const [listings, incoming] = await Promise.all([FoodBridgeAPI.myListings(), FoodBridgeAPI.incomingRequests()]);

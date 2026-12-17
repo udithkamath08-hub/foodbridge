@@ -17,15 +17,18 @@ public class SmartMatchingService {
     private final NgoRepository ngoRepository;
     private final FoodDonationRepository donationRepository;
     private final NotificationService notificationService;
+    private final FoodScienceDatasetService datasetService;
 
     public SmartMatchingService(
             NgoRepository ngoRepository,
             FoodDonationRepository donationRepository,
-            NotificationService notificationService
+            NotificationService notificationService,
+            FoodScienceDatasetService datasetService
     ) {
         this.ngoRepository = ngoRepository;
         this.donationRepository = donationRepository;
         this.notificationService = notificationService;
+        this.datasetService = datasetService;
     }
 
     public List<NgoMatchDto> matchNgosForListing(Long donationId) {
@@ -38,16 +41,32 @@ public class SmartMatchingService {
         List<NGO> ngos = ngoRepository.findByUserActiveTrue();
         List<NgoMatchDto> results = new ArrayList<>();
 
+        FoodScienceDatasetService.GeoPoint donationPoint = datasetService.resolveCoordinates(
+                donation.getLatitude(), donation.getLongitude(), donation.getPickupAddress(), donation.getCity()
+        );
+
         for (NGO ngo : ngos) {
             int score = 0;
             List<String> reasons = new ArrayList<>();
 
-            if (ngo.getUser().getCity() != null && donation.getCity() != null
-                    && ngo.getUser().getCity().equalsIgnoreCase(donation.getCity())) {
+            FoodScienceDatasetService.GeoPoint ngoPoint = datasetService.resolveCoordinates(
+                    null, null, ngo.getUser().getAddress(), ngo.getUser().getCity()
+            );
+            double distanceKm = datasetService.haversineKm(donationPoint, ngoPoint);
+
+            if (distanceKm <= 4.0) {
                 score += 40;
-                reasons.add("Same city (" + donation.getCity() + ")");
+                reasons.add("Very close (" + distanceKm + " km away)");
+            } else if (distanceKm <= 10.0) {
+                score += 32;
+                reasons.add("Nearby (" + distanceKm + " km away)");
+            } else if (ngo.getUser().getCity() != null && donation.getCity() != null
+                    && ngo.getUser().getCity().equalsIgnoreCase(donation.getCity())) {
+                score += 24;
+                reasons.add("Same city (" + distanceKm + " km away)");
             } else {
                 score += 10;
+                reasons.add(distanceKm + " km away");
             }
 
             String prefs = ngo.getPreferredCategories() != null ? ngo.getPreferredCategories().toUpperCase() : "";
@@ -85,6 +104,9 @@ public class SmartMatchingService {
                     ngo.isVerified(),
                     ngo.isAcceptingDonations(),
                     Math.min(100, score),
+                    distanceKm,
+                    ngoPoint.lat(),
+                    ngoPoint.lng(),
                     reasons
             ));
         }

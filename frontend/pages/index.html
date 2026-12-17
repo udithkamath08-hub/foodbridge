@@ -270,8 +270,9 @@
         document.getElementById('statWeight').textContent = `${stats.totalFoodWeightKg} kg`;
         document.getElementById('statDonations').textContent = stats.totalListings;
         document.getElementById('statDeliveries').textContent = stats.completedDeliveries;
+        const waterTxt = stats.waterSavedLiters ? ` &nbsp;·&nbsp; <strong>${Math.round(stats.waterSavedLiters).toLocaleString()} L</strong> Water Saved` : '';
         document.getElementById('statNetwork').innerHTML =
-          `<strong>${stats.totalNgos}</strong> Registered NGOs &nbsp;·&nbsp; <strong>${stats.activeVolunteers}</strong> Active Volunteers &nbsp;·&nbsp; <strong>${stats.co2PreventedKg} kg</strong> CO₂e Saved`;
+          `<strong>${stats.totalNgos}</strong> Registered NGOs &nbsp;·&nbsp; <strong>${stats.activeVolunteers}</strong> Active Volunteers &nbsp;·&nbsp; <strong>${stats.co2PreventedKg} kg</strong> CO₂e Saved${waterTxt}`;
       } catch {}
 
       try {

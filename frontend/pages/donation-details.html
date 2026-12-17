@@ -7,6 +7,7 @@
   <title>Donation Details — FoodBridge</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet" />
   <link href="/css/style.css" rel="stylesheet" />
 </head>
 <body>
@@ -28,6 +29,7 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/layout.js"></script>
   <script>
@@ -48,9 +50,14 @@
 
       const [listing, matches, distribution] = await Promise.all([
         FoodBridgeAPI.listingById(id),
-        FoodBridgeAPI.listingMatches(id),
+        FoodBridgeAPI.listingMatches(id).catch(() => []),
         FoodBridgeAPI.listingDistribution(id),
       ]);
+      const realAnalysis = await FoodBridgeAPI.analyzeFood({
+        category: listing.category,
+        weightKg: listing.estimatedWeightKg || 10,
+        ingredients: listing.ingredients || '',
+      }).catch(() => null);
 
       const e = FoodBridgeAPI.escapeHtml;
       const claimed = listing.totalServings - listing.remainingServings;
@@ -86,6 +93,12 @@
                     <div class="col-md-6"><strong>Prepared At:</strong> ${FoodBridgeUI.formatDateTime(listing.preparedAt)}</div>
                     <div class="col-md-6"><strong>Safe Consumption Deadline:</strong> <span class="text-danger fw-bold">${FoodBridgeUI.formatDateTime(listing.expiresAt)}</span></div>
                     <div class="col-12"><strong>Storage Requirements:</strong> ${e(listing.storageNotes || 'Sealed food-grade containers')}</div>
+                    ${realAnalysis ? `
+                      <div class="col-12 pt-2 mt-1 border-top d-flex flex-wrap gap-2">
+                        <span class="badge badge-soft-success"><i class="bi bi-cloud-check me-1"></i>~${realAnalysis.co2eSavedKg} kg CO₂e saved</span>
+                        <span class="badge badge-soft-info"><i class="bi bi-droplet-half me-1"></i>~${Math.round(realAnalysis.waterSavedLiters).toLocaleString()} L freshwater saved</span>
+                        <span class="badge badge-soft-secondary"><i class="bi bi-thermometer-half me-1"></i>FoodKeeper: ${e(realAnalysis.idealStorageTemp)}</span>
+                      </div>` : ''}
                   </div>
                   <div class="small text-muted mt-2 pt-2 border-top">
                     <i class="bi bi-info-circle me-1"></i> Automated deadline timers are advisory only — physical sensory &amp; temperature verification is mandatory before serving.
@@ -121,25 +134,55 @@
               <div class="small text-muted">Scan at pickup to verify Donation #${listing.id}</div>
             </div>
 
+            <div class="fb-card p-3 mb-4">
+              <h6 class="fw-bold mb-2 px-1"><i class="bi bi-geo-alt-fill me-1 text-forest"></i> Pickup &amp; Nearby NGO Map</h6>
+              <div id="donationMap" class="fb-map-box" style="height:220px;"></div>
+            </div>
+
             <div class="fb-card p-4">
               <h6 class="fw-bold mb-1"><i class="bi bi-stars text-warning me-1"></i> Smart NGO Matches</h6>
-              <p class="small text-muted mb-3">Auto-ranked by location, category, capacity &amp; availability.</p>
+              <p class="small text-muted mb-3">Auto-ranked by Haversine distance, category, capacity &amp; availability.</p>
               <div class="d-flex flex-column gap-2.5 small">
-                ${matches.map((m) => `
+                ${(matches || []).map((m) => `
                   <div class="p-3 rounded-3 border bg-light">
                     <div class="d-flex justify-content-between align-items-center mb-1">
                       <strong class="text-dark">${e(m.ngoOrganization)} ${m.verified ? '<i class="bi bi-patch-check-fill text-success"></i>' : ''}</strong>
                       <span class="badge bg-forest">${m.matchScore}% Match</span>
                     </div>
-                    <div class="text-muted mb-1">${e(m.city)} · Capacity ${m.dailyCapacityServings} srv/day</div>
+                    <div class="text-muted mb-1">
+                      ${e(m.city)} · Capacity ${m.dailyCapacityServings} srv/day
+                      ${m.distanceKm != null ? `<span class="badge badge-soft-info ms-1">${m.distanceKm} km</span>` : ''}
+                    </div>
                     <div class="d-flex flex-wrap gap-1">
                       ${(m.matchReasons || []).map((rs) => `<span class="badge bg-white text-secondary border fw-normal">${e(rs)}</span>`).join('')}
                     </div>
-                  </div>`).join('')}
+                  </div>`).join('') || '<div class="text-muted">Sign in as Donor or Admin to view ranked Smart NGO Matches.</div>'}
               </div>
             </div>
           </div>
         </div>`;
+
+      if (typeof window.L !== 'undefined' && document.getElementById('donationMap')) {
+        const dLat = Number(listing.latitude) || 12.9718;
+        const dLng = Number(listing.longitude) || 77.6412;
+        const dMap = window.L.map('donationMap').setView([dLat, dLng], 12);
+        window.L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OSM &copy; CARTO',
+        }).addTo(dMap);
+        const pts = [[dLat, dLng]];
+        window.L.circleMarker([dLat, dLng], { radius: 9, fillColor: '#fb923c', color: '#fff', weight: 2, fillOpacity: 0.95 })
+          .bindPopup(`<strong>Pickup: ${e(listing.donorOrganization)}</strong><br>${e(listing.pickupAddress)}`)
+          .addTo(dMap);
+        (matches || []).slice(0, 4).forEach((m) => {
+          if (m.latitude && m.longitude) {
+            pts.push([m.latitude, m.longitude]);
+            window.L.circleMarker([m.latitude, m.longitude], { radius: 7, fillColor: '#22c55e', color: '#fff', weight: 1.5, fillOpacity: 0.85 })
+              .bindPopup(`<strong>${e(m.ngoOrganization)}</strong><br>${m.matchScore}% match · ${m.distanceKm ?? ''} km`)
+              .addTo(dMap);
+          }
+        });
+        if (pts.length > 1) dMap.fitBounds(pts, { padding: [26, 26], maxZoom: 13 });
+      }
     })();
   </script>
 </body>

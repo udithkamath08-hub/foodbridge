@@ -2,9 +2,12 @@ package com.foodbridge.controller;
 
 import com.foodbridge.dto.DashboardDtos.PlatformStats;
 import com.foodbridge.entity.ContactMessage;
+import com.foodbridge.enums.FoodCategory;
 import com.foodbridge.repository.ContactMessageRepository;
 import com.foodbridge.service.AnalyticsService;
+import com.foodbridge.service.FoodScienceDatasetService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -22,15 +25,18 @@ public class PublicStatsController {
 
     private final AnalyticsService analyticsService;
     private final ContactMessageRepository contactRepository;
+    private final FoodScienceDatasetService datasetService;
     private final boolean seedEnabled;
 
     public PublicStatsController(
             AnalyticsService analyticsService,
             ContactMessageRepository contactRepository,
+            FoodScienceDatasetService datasetService,
             @Value("${foodbridge.seed.enabled:false}") boolean seedEnabled
     ) {
         this.analyticsService = analyticsService;
         this.contactRepository = contactRepository;
+        this.datasetService = datasetService;
         this.seedEnabled = seedEnabled;
     }
 
@@ -41,11 +47,31 @@ public class PublicStatsController {
             @NotBlank @Size(max = 1500) String message
     ) {}
 
+    public record FoodAnalyzeRequest(
+            FoodCategory category,
+            @DecimalMin("0.1") Double weightKg,
+            @Size(max = 1000) String ingredients
+    ) {}
+
     public record DemoAccount(String label, String organization, String email, String password) {}
 
     @GetMapping("/health")
     public ResponseEntity<Map<String, String>> health() {
         return ResponseEntity.ok(Map.of("status", "UP"));
+    }
+
+    @GetMapping("/datasets/food-safety")
+    public ResponseEntity<List<FoodScienceDatasetService.CategoryProfile>> foodSafetyDatasets() {
+        return ResponseEntity.ok(datasetService.getAllProfiles());
+    }
+
+    @PostMapping("/datasets/analyze")
+    public ResponseEntity<FoodScienceDatasetService.FoodAnalysisResult> analyzeFood(
+            @Valid @RequestBody FoodAnalyzeRequest dto
+    ) {
+        FoodCategory cat = dto.category() != null ? dto.category() : FoodCategory.COOKED_MEALS;
+        double weight = dto.weightKg() != null ? dto.weightKg() : 10.0;
+        return ResponseEntity.ok(datasetService.analyzeFood(cat, weight, dto.ingredients()));
     }
 
     @GetMapping("/stats")

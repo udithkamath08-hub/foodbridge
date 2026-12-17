@@ -24,6 +24,7 @@ public class FoodRequestService {
     private final VolunteerAssignmentRepository assignmentRepository;
     private final DeliveryRepository deliveryRepository;
     private final NotificationService notificationService;
+    private final FoodScienceDatasetService datasetService;
     private final SecureRandom random = new SecureRandom();
 
     public FoodRequestService(
@@ -33,7 +34,8 @@ public class FoodRequestService {
             DonorRepository donorRepository,
             VolunteerAssignmentRepository assignmentRepository,
             DeliveryRepository deliveryRepository,
-            NotificationService notificationService
+            NotificationService notificationService,
+            FoodScienceDatasetService datasetService
     ) {
         this.requestRepository = requestRepository;
         this.donationRepository = donationRepository;
@@ -42,6 +44,7 @@ public class FoodRequestService {
         this.assignmentRepository = assignmentRepository;
         this.deliveryRepository = deliveryRepository;
         this.notificationService = notificationService;
+        this.datasetService = datasetService;
     }
 
     public DonationRequest getEntityById(Long id) {
@@ -137,7 +140,12 @@ public class FoodRequestService {
             delivery.setPickupAddress(req.getDonation().getPickupAddress());
             delivery.setDropoffAddress(req.getDropoffAddress());
             delivery.setCity(req.getDonation().getCity());
-            delivery.setEstimatedDistanceKm(Math.round((2.5 + random.nextDouble() * 7.5) * 10.0) / 10.0);
+            FoodScienceDatasetService.GeoPoint pickupPt = datasetService.resolveCoordinates(
+                    req.getDonation().getLatitude(), req.getDonation().getLongitude(),
+                    req.getDonation().getPickupAddress(), req.getDonation().getCity());
+            FoodScienceDatasetService.GeoPoint dropoffPt = datasetService.resolveCoordinates(
+                    null, null, req.getDropoffAddress(), req.getDropoffCity());
+            delivery.setEstimatedDistanceKm(datasetService.haversineKm(pickupPt, dropoffPt));
             delivery.setQrVerificationToken("FB-REQ-" + saved.getId() + "-" + saved.getHandoverCode());
             deliveryRepository.save(delivery);
         }

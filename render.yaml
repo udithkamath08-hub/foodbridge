@@ -24,6 +24,10 @@ services:
         value: "false"
       - key: FOODBRIDGE_CORS_ALLOWED_ORIGINS
         value: "*"
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FOODBRIDGE_GEMINI_MODEL
+        value: gemini-4-hydrogen
       # Uncomment or set in Render Dashboard to connect an external MySQL 8 database:
       # - key: SPRING_PROFILES_ACTIVE
       #   value: mysql

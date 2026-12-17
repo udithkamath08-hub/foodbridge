@@ -20,6 +20,9 @@ public class DashboardDtos {
             boolean verified,
             boolean acceptingDonations,
             int matchScore,
+            Double distanceKm,
+            Double latitude,
+            Double longitude,
             List<String> matchReasons
     ) {}
 
@@ -27,6 +30,7 @@ public class DashboardDtos {
             long totalMealsRescued,
             double totalFoodWeightKg,
             double co2PreventedKg,
+            double waterSavedLiters,
             long activeListings,
             long totalListings,
             long completedDeliveries,

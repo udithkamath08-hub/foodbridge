@@ -61,7 +61,7 @@ public class SecurityConfig {
                         .frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin)
                         .addHeaderWriter((req, res) -> {
                             res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
-                            res.setHeader("Permissions-Policy", "geolocation=(), camera=(), microphone=(), payment=()");
+                            res.setHeader("Permissions-Policy", "geolocation=(self), camera=(self), microphone=(), payment=()");
                         })
                 )
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -86,11 +86,13 @@ public class SecurityConfig {
                             // ---- Public: auth + non-sensitive marketing/browse data ----
                             .requestMatchers("/api/auth/login", "/api/auth/register").permitAll()
                             .requestMatchers("/api/public/**").permitAll()
+                            .requestMatchers(HttpMethod.POST, "/api/ai/chat").permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/uploads/**", "/api/qr/listing/**").permitAll()
                             // ---- Admin only ----
-                            .requestMatchers("/api/admin/**", "/api/dashboard/admin").hasRole("ADMIN")
+                            .requestMatchers("/api/admin/**", "/api/dashboard/admin", "/api/reports/export/**").hasRole("ADMIN")
                             .requestMatchers(HttpMethod.PUT, "/api/ngos/*/verify").hasRole("ADMIN")
                             // ---- Donor ----
+                            .requestMatchers(HttpMethod.GET, "/api/reports/donor/certificate.pdf").hasAnyRole("DONOR", "ADMIN")
                             .requestMatchers(HttpMethod.POST, "/api/uploads").hasAnyRole("DONOR", "ADMIN")
                             .requestMatchers("/api/donations/my", "/api/listings/my", "/api/requests/incoming", "/api/dashboard/donor").hasAnyRole("DONOR", "ADMIN")
                             .requestMatchers(HttpMethod.GET, "/api/donations/*/matches", "/api/listings/*/matches").hasAnyRole("DONOR", "ADMIN")

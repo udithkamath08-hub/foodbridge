@@ -23,9 +23,15 @@
           <span class="text-forest fw-bold text-uppercase small">Admin Console</span>
           <h1 class="font-display h3 fw-bold mb-0">Impact Reports, Chart.js Analytics &amp; Feedback</h1>
         </div>
-        <button type="button" onclick="window.print()" class="btn btn-outline-secondary btn-sm rounded-3">
-          <i class="bi bi-printer me-1"></i> Print / Export PDF
-        </button>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" id="expDonationsBtn" class="btn btn-outline-secondary btn-sm rounded-3"><i class="bi bi-filetype-csv me-1"></i>Donations CSV</button>
+          <button type="button" id="expUsersBtn" class="btn btn-outline-secondary btn-sm rounded-3"><i class="bi bi-filetype-csv me-1"></i>Users CSV</button>
+          <button type="button" id="expDeliveriesBtn" class="btn btn-outline-secondary btn-sm rounded-3"><i class="bi bi-filetype-csv me-1"></i>Deliveries CSV</button>
+          <button type="button" id="expCertPdfBtn" class="btn btn-forest btn-sm rounded-3"><i class="bi bi-file-earmark-pdf me-1"></i>Network Impact PDF</button>
+          <button type="button" onclick="window.print()" class="btn btn-outline-secondary btn-sm rounded-3">
+            <i class="bi bi-printer me-1"></i> Print
+          </button>
+        </div>
       </div>
 
       <!-- 6 Impact Analytics Metrics -->
@@ -105,6 +111,11 @@
       if (!user) return;
       FoodBridgeUI.renderNavbar(user, true);
       FoodBridgeUI.renderRoleSidebar('ADMIN');
+
+      document.getElementById('expDonationsBtn').addEventListener('click', () => FoodBridgeAPI.exportDonationsCsv());
+      document.getElementById('expUsersBtn').addEventListener('click', () => FoodBridgeAPI.exportUsersCsv());
+      document.getElementById('expDeliveriesBtn').addEventListener('click', () => FoodBridgeAPI.exportDeliveriesCsv());
+      document.getElementById('expCertPdfBtn').addEventListener('click', () => FoodBridgeAPI.downloadDonorCertificate());
 
       const resolveModal = new bootstrap.Modal(document.getElementById('resolveModal'));
       let charts = {};

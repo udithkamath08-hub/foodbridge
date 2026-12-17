@@ -29,6 +29,7 @@ public class AnalyticsService {
     private final FeedbackRepository feedbackRepository;
     private final AuthService authService;
     private final NotificationService notificationService;
+    private final FoodScienceDatasetService datasetService;
 
     public AnalyticsService(
             UserRepository userRepository,
@@ -40,7 +41,8 @@ public class AnalyticsService {
             DeliveryRepository deliveryRepository,
             FeedbackRepository feedbackRepository,
             AuthService authService,
-            NotificationService notificationService
+            NotificationService notificationService,
+            FoodScienceDatasetService datasetService
     ) {
         this.userRepository = userRepository;
         this.donorRepository = donorRepository;
@@ -52,6 +54,7 @@ public class AnalyticsService {
         this.feedbackRepository = feedbackRepository;
         this.authService = authService;
         this.notificationService = notificationService;
+        this.datasetService = datasetService;
     }
 
     public PlatformStats getPlatformStats() {
@@ -59,10 +62,29 @@ public class AnalyticsService {
         long deliveredServings = Optional.ofNullable(requestRepository.sumDeliveredServings()).orElse(0L);
         long totalMealsRescued = Math.max(rescuedServings, deliveredServings);
 
-        double rescuedWeight = Optional.ofNullable(donationRepository.sumRescuedWeightKg()).orElse(0.0);
-        if (rescuedWeight == 0.0 && totalMealsRescued > 0) rescuedWeight = totalMealsRescued * 0.42;
+        List<FoodDonation> allDonations = donationRepository.findAll();
+        double rescuedWeight = 0.0;
+        double co2Prevented = 0.0;
+        double waterSaved = 0.0;
+        for (FoodDonation d : allDonations) {
+            if (d.getTotalServings() != null && d.getTotalServings() > 0 && d.getRemainingServings() != null) {
+                int claimed = Math.max(0, d.getTotalServings() - d.getRemainingServings());
+                if (claimed > 0 && d.getEstimatedWeightKg() != null) {
+                    double shareKg = d.getEstimatedWeightKg() * ((double) claimed / d.getTotalServings());
+                    rescuedWeight += shareKg;
+                    co2Prevented += datasetService.calculateCo2eKg(d.getCategory(), shareKg);
+                    waterSaved += datasetService.calculateWaterLiters(d.getCategory(), shareKg);
+                }
+            }
+        }
+        if (rescuedWeight == 0.0 && totalMealsRescued > 0) {
+            rescuedWeight = totalMealsRescued * 0.42;
+            co2Prevented = datasetService.calculateCo2eKg(FoodCategory.COOKED_MEALS, rescuedWeight);
+            waterSaved = datasetService.calculateWaterLiters(FoodCategory.COOKED_MEALS, rescuedWeight);
+        }
         double roundedWeight = Math.round(rescuedWeight * 10.0) / 10.0;
-        double co2Prevented = Math.round(roundedWeight * 2.5 * 10.0) / 10.0;
+        double roundedCo2 = Math.round(co2Prevented * 10.0) / 10.0;
+        double roundedWater = Math.round(waterSaved);
 
         long activeListings = donationRepository.countByStatusIn(List.of(ListingStatus.AVAILABLE, ListingStatus.PARTIALLY_CLAIMED));
         long totalListings = donationRepository.count();
@@ -103,7 +125,7 @@ public class AnalyticsService {
         }
 
         return new PlatformStats(
-                totalMealsRescued, roundedWeight, co2Prevented, activeListings, totalListings,
+                totalMealsRescued, roundedWeight, roundedCo2, roundedWater, activeListings, totalListings,
                 completedDeliveries, openDeliveries, totalDonors, totalNgos, totalVolunteers,
                 activeVolunteers, pendingRequests, pendingNgos, openComplaints, breakdown, trend
         );

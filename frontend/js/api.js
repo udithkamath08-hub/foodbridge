@@ -191,18 +191,66 @@ const FoodBridgeAPI = (() => {
     return user;
   }
 
+  async function downloadProtectedFile(url, filename) {
+    const token = getToken();
+    if (!token) {
+      window.location.href = '/pages/login.html';
+      return;
+    }
+    inflightCount++;
+    setLoadingBar(true);
+    try {
+      const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) {
+        if (res.status === 401) {
+          clearSession();
+          window.location.href = '/pages/login.html';
+          return;
+        }
+        throw new Error(`Download failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+      showToast(`Downloaded ${filename}`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Unable to download file', 'danger');
+    } finally {
+      inflightCount = Math.max(0, inflightCount - 1);
+      if (inflightCount === 0) setLoadingBar(false);
+    }
+  }
+
   return {
-    getToken, getUser, saveSession, clearSession, roleDashboardUrl, showToast, escapeHtml, request, refreshUser, requireRole,
+    getToken, getUser, saveSession, clearSession, roleDashboardUrl, showToast, escapeHtml, request, refreshUser, requireRole, downloadProtectedFile,
 
     // Auth & Profile
     login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password }, skipAuthRedirect: true }),
     register: (payload) => request('/auth/register', { method: 'POST', body: payload, skipAuthRedirect: true }),
     updateProfile: (payload) => request('/profile', { method: 'PUT', body: payload }),
 
-    // Public
+    // Public & Food Science Datasets
     publicStats: () => request('/public/stats', { silentError: true, skipAuthRedirect: true }),
     publicDemoAccounts: () => request('/public/demo-accounts', { silentError: true, skipAuthRedirect: true }),
+    foodSafetyDatasets: () => request('/public/datasets/food-safety', { silentError: true, skipAuthRedirect: true }),
+    analyzeFood: (payload) => request('/public/datasets/analyze', { method: 'POST', body: payload, silentError: true, skipAuthRedirect: true }),
     submitContact: (payload) => request('/public/contact', { method: 'POST', body: payload, skipAuthRedirect: true }),
+
+    // AI Assistant (Gemini)
+    aiChat: (message, previousInteractionId = null) =>
+      request('/ai/chat', { method: 'POST', body: { message, previousInteractionId }, silentError: true, skipAuthRedirect: true }),
+
+    // Reports & Certificates
+    downloadDonorCertificate: () => downloadProtectedFile('/api/reports/donor/certificate.pdf', 'foodbridge-impact-certificate.pdf'),
+    exportDonationsCsv: () => downloadProtectedFile('/api/reports/export/donations.csv', 'foodbridge-donations.csv'),
+    exportUsersCsv: () => downloadProtectedFile('/api/reports/export/users.csv', 'foodbridge-users.csv'),
+    exportDeliveriesCsv: () => downloadProtectedFile('/api/reports/export/deliveries.csv', 'foodbridge-deliveries.csv'),
 
     // Donations (canonical /api/donations)
     browseListings: (params = {}) => {

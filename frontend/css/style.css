@@ -387,8 +387,155 @@ body {
 .badge-soft-secondary { background: rgba(148, 163, 184, 0.14); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.28); }
 .badge-soft-primary   { background: rgba(129, 140, 248, 0.18); color: #c7d2fe; border: 1px solid rgba(129, 140, 248, 0.35); }
 
+/* Leaflet Dark Theme Maps */
+.fb-map-box {
+  width: 100%;
+  border-radius: 1rem;
+  border: 1px solid var(--fb-border-strong);
+  overflow: hidden;
+  background: #0b1220;
+  z-index: 1;
+}
+.leaflet-container {
+  background: #0b1220 !important;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif !important;
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #0f172a !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55) !important;
+}
+.leaflet-popup-close-button {
+  color: #94a3b8 !important;
+}
+
+/* Camera QR Scanner Box */
+#qrCameraReader {
+  border-radius: 0.85rem;
+  overflow: hidden;
+  border: 1px solid rgba(74, 222, 128, 0.38);
+  background: #050911;
+}
+#qrCameraReader video {
+  border-radius: 0.75rem;
+}
+
+/* Floating BridgeBot AI Assistant (Lovable Glass Drawer) */
+.fb-ai-fab {
+  position: fixed;
+  right: 1.4rem;
+  bottom: 1.4rem;
+  z-index: 1060;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  background: linear-gradient(135deg, #16a34a 0%, #15803d 55%, #ea580c 100%);
+  color: #ffffff;
+  font-size: 1.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55), 0 0 24px rgba(34, 197, 94, 0.32);
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+}
+.fb-ai-fab:hover {
+  transform: translateY(-3px) scale(1.04);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.65), 0 0 32px rgba(74, 222, 128, 0.45);
+}
+
+.fb-ai-panel {
+  position: fixed;
+  right: 1.4rem;
+  bottom: 5.5rem;
+  width: min(390px, calc(100vw - 2rem));
+  height: min(540px, calc(100vh - 7.5rem));
+  z-index: 1060;
+  display: flex;
+  flex-direction: column;
+  border-radius: 1.25rem;
+  background: rgba(11, 17, 30, 0.94);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(74, 222, 128, 0.12);
+  overflow: hidden;
+}
+
+.fb-ai-header {
+  padding: 0.9rem 1.05rem;
+  background: linear-gradient(135deg, rgba(22, 163, 74, 0.22), rgba(234, 88, 12, 0.14));
+  border-bottom: 1px solid var(--fb-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fb-ai-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.fb-ai-msg {
+  max-width: 88%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.95rem;
+  font-size: 0.84rem;
+  line-height: 1.48;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+.fb-ai-msg.bot {
+  align-self: flex-start;
+  background: rgba(30, 41, 59, 0.88);
+  border: 1px solid var(--fb-border);
+  color: #e2e8f0;
+  border-bottom-left-radius: 0.25rem;
+}
+.fb-ai-msg.user {
+  align-self: flex-end;
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  color: #ffffff;
+  border-bottom-right-radius: 0.25rem;
+}
+
+.fb-ai-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0 1rem 0.6rem;
+}
+.fb-ai-chip {
+  font-size: 0.72rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(74, 222, 128, 0.3);
+  background: rgba(34, 197, 94, 0.1);
+  color: #86efac;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.fb-ai-chip:hover {
+  background: rgba(34, 197, 94, 0.22);
+}
+
+.fb-ai-form {
+  padding: 0.75rem;
+  border-top: 1px solid var(--fb-border);
+  background: rgba(7, 11, 20, 0.75);
+  display: flex;
+  gap: 0.5rem;
+}
+
 @media (forced-colors: active) {
-  .fb-card, .fb-kpi-card, .btn-forest, .btn-harvest {
+  .fb-card, .fb-kpi-card, .btn-forest, .btn-harvest, .fb-ai-panel {
     border: 1px solid CanvasText;
   }
 }

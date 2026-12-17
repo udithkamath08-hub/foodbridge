@@ -52,6 +52,10 @@ public class DeliveryDtos {
             String pickupAddress,
             String dropoffAddress,
             String city,
+            Double pickupLatitude,
+            Double pickupLongitude,
+            Double dropoffLatitude,
+            Double dropoffLongitude,
             Double estimatedDistanceKm,
             String deliveryNotes,
             String handoverCodeHint,
@@ -64,6 +68,17 @@ public class DeliveryDtos {
             LocalDateTime createdAt
     ) {
         public static DeliveryResponse from(Delivery d, boolean includeCode) {
+            return from(d, includeCode, null, null, null, null);
+        }
+
+        public static DeliveryResponse from(
+                Delivery d,
+                boolean includeCode,
+                Double pickupLat,
+                Double pickupLng,
+                Double dropoffLat,
+                Double dropoffLng
+        ) {
             VolunteerAssignment va = d.getAssignment();
             DonationRequest req = va.getRequest();
             FoodDonation donation = req.getDonation();
@@ -100,6 +115,10 @@ public class DeliveryDtos {
                     d.getPickupAddress(),
                     d.getDropoffAddress(),
                     d.getCity(),
+                    pickupLat != null ? pickupLat : donation.getLatitude(),
+                    pickupLng != null ? pickupLng : donation.getLongitude(),
+                    dropoffLat,
+                    dropoffLng,
                     d.getEstimatedDistanceKm(),
                     d.getDeliveryNotes(),
                     includeCode ? req.getHandoverCode() : null,
