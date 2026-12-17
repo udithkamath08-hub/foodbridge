@@ -31,6 +31,10 @@ public class AnalyticsService {
     private final NotificationService notificationService;
     private final FoodScienceDatasetService datasetService;
 
+    private static final long STATS_CACHE_TTL_MS = 20_000L;
+    private volatile PlatformStats cachedStats;
+    private volatile long cachedStatsAtMs;
+
     public AnalyticsService(
             UserRepository userRepository,
             DonorRepository donorRepository,
@@ -58,6 +62,11 @@ public class AnalyticsService {
     }
 
     public PlatformStats getPlatformStats() {
+        long nowMs = System.currentTimeMillis();
+        PlatformStats snap = this.cachedStats;
+        if (snap != null && (nowMs - this.cachedStatsAtMs) < STATS_CACHE_TTL_MS) {
+            return snap;
+        }
         long rescuedServings = Optional.ofNullable(donationRepository.sumRescuedServings()).orElse(0L);
         long deliveredServings = Optional.ofNullable(requestRepository.sumDeliveredServings()).orElse(0L);
         long totalMealsRescued = Math.max(rescuedServings, deliveredServings);
@@ -124,11 +133,14 @@ public class AnalyticsService {
             trend.add(new TrendPoint(label, dayMeals, dayDeliveries));
         }
 
-        return new PlatformStats(
+        PlatformStats computed = new PlatformStats(
                 totalMealsRescued, roundedWeight, roundedCo2, roundedWater, activeListings, totalListings,
                 completedDeliveries, openDeliveries, totalDonors, totalNgos, totalVolunteers,
                 activeVolunteers, pendingRequests, pendingNgos, openComplaints, breakdown, trend
         );
+        this.cachedStats = computed;
+        this.cachedStatsAtMs = System.currentTimeMillis();
+        return computed;
     }
 
     public List<UserSummary> getAllUsers() {

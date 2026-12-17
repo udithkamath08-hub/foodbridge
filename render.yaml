@@ -27,7 +27,7 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: FOODBRIDGE_GEMINI_MODEL
-        value: gemini-4-hydrogen
+        value: gemini-3.5-flash-lite
       # Uncomment or set in Render Dashboard to connect an external MySQL 8 database:
       # - key: SPRING_PROFILES_ACTIVE
       #   value: mysql

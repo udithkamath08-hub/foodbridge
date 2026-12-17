@@ -8,6 +8,8 @@
 
 const FB_TOKEN_KEY = 'fb_jwt_token';
 const FB_USER_KEY = 'fb_current_user';
+const FB_USER_SYNC_KEY = 'fb_user_synced_at';
+const FB_USER_CACHE_TTL_MS = 60 * 1000;
 
 (() => {
   if (typeof document !== 'undefined') {
@@ -35,12 +37,16 @@ const FoodBridgeAPI = (() => {
 
   function saveSession(token, user) {
     if (token) localStorage.setItem(FB_TOKEN_KEY, token);
-    if (user) localStorage.setItem(FB_USER_KEY, JSON.stringify(user));
+    if (user) {
+      localStorage.setItem(FB_USER_KEY, JSON.stringify(user));
+      localStorage.setItem(FB_USER_SYNC_KEY, String(Date.now()));
+    }
   }
 
   function clearSession() {
     localStorage.removeItem(FB_TOKEN_KEY);
     localStorage.removeItem(FB_USER_KEY);
+    localStorage.removeItem(FB_USER_SYNC_KEY);
   }
 
   function roleDashboardUrl(role) {
@@ -167,8 +173,13 @@ const FoodBridgeAPI = (() => {
     return data;
   }
 
-  async function refreshUser() {
+  async function refreshUser(force = false) {
     if (!getToken()) return null;
+    const cached = getUser();
+    const lastSync = Number(localStorage.getItem(FB_USER_SYNC_KEY) || 0);
+    if (!force && cached && (Date.now() - lastSync) < FB_USER_CACHE_TTL_MS) {
+      return cached;
+    }
     try {
       const profile = await request('/auth/me', { silentError: true, skipAuthRedirect: true });
       saveSession(getToken(), profile);

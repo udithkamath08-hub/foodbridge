@@ -40,12 +40,12 @@ public class AiChatService {
             AnalyticsService analyticsService,
             ObjectMapper objectMapper,
             @Value("${foodbridge.gemini.api-key:}") String apiKey,
-            @Value("${foodbridge.gemini.model:gemini-4-hydrogen}") String model
+            @Value("${foodbridge.gemini.model:gemini-3.5-flash-lite}") String model
     ) {
         this.analyticsService = analyticsService;
         this.objectMapper = objectMapper;
         this.apiKey = apiKey != null ? apiKey.trim() : "";
-        this.model = (model != null && !model.isBlank()) ? model.trim() : "gemini-4-hydrogen";
+        this.model = (model != null && !model.isBlank()) ? model.trim() : "gemini-3.5-flash-lite";
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
                 .build();
@@ -77,7 +77,7 @@ public class AiChatService {
 
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(INTERACTIONS_ENDPOINT))
-                    .timeout(Duration.ofSeconds(25))
+                    .timeout(Duration.ofSeconds(15))
                     .header("Content-Type", "application/json")
                     .header("x-goog-api-key", apiKey)
                     .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
