@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#070b14" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/images/icon-192.png" />
   <title>Reports &amp; Analytics — FoodBridge Admin</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
@@ -69,6 +72,45 @@
         </div>
       </div>
 
+      <!-- AI Demand Prediction & Advanced Waste Analytics -->
+      <div class="fb-card p-4 mb-5">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <span class="badge badge-soft-success rounded-pill mb-1"><i class="bi bi-stars me-1"></i>AI Demand Prediction &amp; Advanced Waste Analytics</span>
+            <h5 class="fw-bold mb-0">7-Day Demand Forecast, City Shortage Hotspots &amp; Rescue Efficiency</h5>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span id="forecastEngineBadge" class="badge badge-soft-info">Loading forecast...</span>
+            <button type="button" id="refreshAiForecastBtn" class="btn btn-outline-success btn-sm rounded-3">
+              <i class="bi bi-arrow-clockwise me-1"></i> Refresh AI Forecast
+            </button>
+          </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+          <div class="col-6 col-md-3"><div class="p-3 rounded-3 bg-light border"><div class="small text-muted">Rescue Efficiency</div><div id="wRescueEff" class="font-display fs-4 fw-bold text-forest">—</div></div></div>
+          <div class="col-6 col-md-3"><div class="p-3 rounded-3 bg-light border"><div class="small text-muted">Expiry Waste Rate</div><div id="wExpiryRate" class="font-display fs-4 fw-bold text-warning-emphasis">—</div></div></div>
+          <div class="col-6 col-md-3"><div class="p-3 rounded-3 bg-light border"><div class="small text-muted">At-Risk (&lt; 6h left)</div><div id="wAtRisk" class="font-display fs-4 fw-bold text-danger">—</div></div></div>
+          <div class="col-6 col-md-3"><div class="p-3 rounded-3 bg-light border"><div class="small text-muted">CO₂e Avoided (FAO)</div><div id="wCo2" class="font-display fs-4 fw-bold text-info">—</div></div></div>
+        </div>
+
+        <div class="row g-4">
+          <div class="col-lg-6">
+            <h6 class="fw-bold small text-uppercase text-forest mb-2"><i class="bi bi-robot me-1"></i> Gemini AI Strategic Predictions</h6>
+            <div id="aiRecsList" class="d-flex flex-column gap-2 mb-4 small">
+              <div class="text-muted">Computing demand forecast...</div>
+            </div>
+
+            <h6 class="fw-bold small text-uppercase text-warning-emphasis mb-2"><i class="bi bi-geo-alt me-1"></i> City / Zone NGO Capacity Gaps</h6>
+            <div id="cityHotspotsList" class="d-flex flex-column gap-2 small"></div>
+          </div>
+          <div class="col-lg-6">
+            <h6 class="fw-bold small text-uppercase text-info mb-2"><i class="bi bi-graph-up-arrow me-1"></i> Rescued vs. Predicted 7-Day Demand &amp; Expired</h6>
+            <div style="height:260px;"><canvas id="wasteForecastChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
       <!-- Complaints & Feedback Management -->
       <div id="complaints">
         <h5 class="fw-bold mb-3">Complaints &amp; Platform Feedback Management</h5>
@@ -104,6 +146,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="/js/api.js"></script>
+  <script src="/js/i18n.js"></script>
   <script src="/js/layout.js"></script>
   <script>
     (async () => {
@@ -190,10 +233,148 @@
         });
         resolveModal.hide();
         FoodBridgeAPI.showToast('Ticket resolution saved!', 'success');
-        load();
+        async function loadDemandForecast(forceRefresh = false) {
+        try {
+          const f = await FoodBridgeAPI.demandForecast(forceRefresh);
+          const e = FoodBridgeAPI.escapeHtml;
+          document.getElementById('forecastEngineBadge').textContent = `Engine: ${f.forecastEngine || 'statistical'}`;
+          const w = f.wasteEfficiency || {};
+          document.getElementById('wRescueEff').textContent = `${w.rescueEfficiencyPct ?? 0}%`;
+          document.getElementById('wExpiryRate').textContent = `${w.expiryWasteRatePct ?? 0}%`;
+          document.getElementById('wAtRisk').textContent = `${w.expiringWithin6HoursServings ?? 0} srv`;
+          document.getElementById('wCo2').textContent = `${w.co2SavedKg ?? 0} kg`;
+
+          document.getElementById('aiRecsList').innerHTML = (f.aiRecommendations || []).map((rec) => `
+            <div class="p-2.5 rounded-3 bg-forest-soft border text-light">
+              <i class="bi bi-lightning-charge-fill text-forest me-1"></i>${e(rec)}
+            </div>`).join('') || '<div class="text-muted">No recommendations yet.</div>';
+
+          document.getElementById('cityHotspotsList').innerHTML = (f.cityHotspots || []).map((c) => {
+            const badgeCls = c.priority === 'CRITICAL_GAP' ? 'badge-soft-danger' : c.priority === 'HIGH_NEED' ? 'badge-soft-warning' : 'badge-soft-success';
+            return `
+              <div class="p-2.5 rounded-3 bg-light border">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <strong>${e(c.city)} <span class="text-muted fw-normal">(${c.ngoCount} NGOs · ${c.dailyNgoCapacity} cap/day)</span></strong>
+                  <span class="badge rounded-pill ${badgeCls}">${c.priority.replace(/_/g, ' ')} · ${c.coveragePct}%</span>
+                </div>
+                <div class="progress" style="height:6px;background:rgba(148,163,184,0.16);">
+                  <div class="progress-bar ${c.priority === 'CRITICAL_GAP' ? 'bg-danger' : c.priority === 'HIGH_NEED' ? 'bg-warning' : 'bg-success'}" style="width:${Math.min(100, c.coveragePct)}%"></div>
+                </div>
+              </div>`;
+          }).join('') || '<div class="text-muted">No city capacity records yet.</div>';
+
+          if (charts.wasteForecast) charts.wasteForecast.destroy();
+          const cats = f.categoryForecasts || [];
+          charts.wasteForecast = new Chart(document.getElementById('wasteForecastChart'), {
+            type: 'bar',
+            data: {
+              labels: cats.map((c) => FoodBridgeUI.CATEGORY_LABELS[c.category] || c.category),
+              datasets: [
+                { label: 'Rescued Servings', data: cats.map((c) => c.rescuedServings), backgroundColor: '#22c55e', borderRadius: 4 },
+                { label: 'Predicted 7d Demand', data: cats.map((c) => c.predictedNext7DaysServings), backgroundColor: '#38bdf8', borderRadius: 4 },
+                { label: 'Expired Servings', data: cats.map((c) => c.expiredServings), backgroundColor: '#ef4444', borderRadius: 4 },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                x: { grid: { color: 'rgba(148, 163, 184, 0.08)' }, ticks: { color: '#94a3b8' } },
+                y: { grid: { color: 'rgba(148, 163, 184, 0.08)' }, ticks: { color: '#94a3b8' } },
+              },
+              plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1' } } },
+            },
+          });
+        } catch (err) {
+          document.getElementById('forecastEngineBadge').textContent = 'Forecast unavailable';
+        }
+      }
+
+      document.getElementById('refreshAiForecastBtn')?.addEventListener('click', async () => {
+        const btn = document.getElementById('refreshAiForecastBtn');
+        btn.disabled = true;
+        try {
+          await loadDemandForecast(true);
+          FoodBridgeAPI.showToast('AI Demand Forecast refreshed!', 'success');
+        } finally {
+          btn.disabled = false;
+        }
       });
 
       load();
+      loadDemandForecast(false);
+      });
+
+      async function loadDemandForecast(forceRefresh = false) {
+        try {
+          const f = await FoodBridgeAPI.demandForecast(forceRefresh);
+          const e = FoodBridgeAPI.escapeHtml;
+          document.getElementById('forecastEngineBadge').textContent = `Engine: ${f.forecastEngine || 'statistical'}`;
+          const w = f.wasteEfficiency || {};
+          document.getElementById('wRescueEff').textContent = `${w.rescueEfficiencyPct ?? 0}%`;
+          document.getElementById('wExpiryRate').textContent = `${w.expiryWasteRatePct ?? 0}%`;
+          document.getElementById('wAtRisk').textContent = `${w.expiringWithin6HoursServings ?? 0} srv`;
+          document.getElementById('wCo2').textContent = `${w.co2SavedKg ?? 0} kg`;
+
+          document.getElementById('aiRecsList').innerHTML = (f.aiRecommendations || []).map((rec) => `
+            <div class="p-2.5 rounded-3 bg-forest-soft border text-light">
+              <i class="bi bi-lightning-charge-fill text-forest me-1"></i>${e(rec)}
+            </div>`).join('') || '<div class="text-muted">No recommendations yet.</div>';
+
+          document.getElementById('cityHotspotsList').innerHTML = (f.cityHotspots || []).map((c) => {
+            const badgeCls = c.priority === 'CRITICAL_GAP' ? 'badge-soft-danger' : c.priority === 'HIGH_NEED' ? 'badge-soft-warning' : 'badge-soft-success';
+            return `
+              <div class="p-2.5 rounded-3 bg-light border">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <strong>${e(c.city)} <span class="text-muted fw-normal">(${c.ngoCount} NGOs · ${c.dailyNgoCapacity} cap/day)</span></strong>
+                  <span class="badge rounded-pill ${badgeCls}">${c.priority.replace(/_/g, ' ')} · ${c.coveragePct}%</span>
+                </div>
+                <div class="progress" style="height:6px;background:rgba(148,163,184,0.16);">
+                  <div class="progress-bar ${c.priority === 'CRITICAL_GAP' ? 'bg-danger' : c.priority === 'HIGH_NEED' ? 'bg-warning' : 'bg-success'}" style="width:${Math.min(100, c.coveragePct)}%"></div>
+                </div>
+              </div>`;
+          }).join('') || '<div class="text-muted">No city capacity records yet.</div>';
+
+          if (charts.wasteForecast) charts.wasteForecast.destroy();
+          const cats = f.categoryForecasts || [];
+          charts.wasteForecast = new Chart(document.getElementById('wasteForecastChart'), {
+            type: 'bar',
+            data: {
+              labels: cats.map((c) => FoodBridgeUI.CATEGORY_LABELS[c.category] || c.category),
+              datasets: [
+                { label: 'Rescued Servings', data: cats.map((c) => c.rescuedServings), backgroundColor: '#22c55e', borderRadius: 4 },
+                { label: 'Predicted 7d Demand', data: cats.map((c) => c.predictedNext7DaysServings), backgroundColor: '#38bdf8', borderRadius: 4 },
+                { label: 'Expired Servings', data: cats.map((c) => c.expiredServings), backgroundColor: '#ef4444', borderRadius: 4 },
+              ],
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              scales: {
+                x: { grid: { color: 'rgba(148, 163, 184, 0.08)' }, ticks: { color: '#94a3b8' } },
+                y: { grid: { color: 'rgba(148, 163, 184, 0.08)' }, ticks: { color: '#94a3b8' } },
+              },
+              plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1' } } },
+            },
+          });
+        } catch (err) {
+          document.getElementById('forecastEngineBadge').textContent = 'Forecast unavailable';
+        }
+      }
+
+      document.getElementById('refreshAiForecastBtn')?.addEventListener('click', async () => {
+        const btn = document.getElementById('refreshAiForecastBtn');
+        btn.disabled = true;
+        try {
+          await loadDemandForecast(true);
+          FoodBridgeAPI.showToast('AI Demand Forecast refreshed!', 'success');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      load();
+      loadDemandForecast(false);
     })();
   </script>
 </body>

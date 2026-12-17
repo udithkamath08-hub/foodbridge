@@ -38,7 +38,9 @@ public class AiChatController {
             @Size(max = 1000, message = "Message must be at most 1000 characters")
             String message,
             @Size(max = 200)
-            String previousInteractionId
+            String previousInteractionId,
+            @Size(max = 12)
+            String language
     ) {}
 
     @PostMapping("/chat")
@@ -65,7 +67,13 @@ public class AiChatController {
                     .map(a -> a.getAuthority().replace("ROLE_", ""))
                     .orElse(null);
         }
-        return ResponseEntity.ok(aiChatService.chat(dto.message().trim(), dto.previousInteractionId(), actorRole, actorIdentity));
+        return ResponseEntity.ok(aiChatService.chat(
+                dto.message().trim(),
+                dto.previousInteractionId(),
+                actorRole,
+                actorIdentity,
+                dto.language()
+        ));
     }
 
     private String resolveClientIp(HttpServletRequest req) {

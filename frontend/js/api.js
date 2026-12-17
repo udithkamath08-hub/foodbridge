@@ -60,6 +60,7 @@ const FoodBridgeAPI = (() => {
   function isCacheableGet(path) {
     return path.startsWith('/admin/')
       || path.startsWith('/dashboard/')
+      || path === '/analytics/demand-forecast'
       || path === '/ngos'
       || path === '/deliveries/leaderboard'
       || path === '/public/stats';
@@ -288,6 +289,9 @@ const FoodBridgeAPI = (() => {
     login: (email, password) => request('/auth/login', { method: 'POST', body: { email, password }, skipAuthRedirect: true }),
     register: (payload) => request('/auth/register', { method: 'POST', body: payload, skipAuthRedirect: true }),
     updateProfile: (payload) => request('/profile', { method: 'PUT', body: payload }),
+    verificationStatus: () => request('/auth/verification/status'),
+    sendVerificationOtp: (channel) => request('/auth/verification/send', { method: 'POST', body: { channel } }),
+    verifyOtpCode: (channel, code) => request('/auth/verification/verify', { method: 'POST', body: { channel, code } }),
 
     // Public & Food Science Datasets
     publicStats: () => request('/public/stats', { silentError: true, skipAuthRedirect: true }),
@@ -296,9 +300,13 @@ const FoodBridgeAPI = (() => {
     analyzeFood: (payload) => request('/public/datasets/analyze', { method: 'POST', body: payload, silentError: true, skipAuthRedirect: true }),
     submitContact: (payload) => request('/public/contact', { method: 'POST', body: payload, skipAuthRedirect: true }),
 
-    // AI Assistant (Gemini)
-    aiChat: (message, previousInteractionId = null) =>
-      request('/ai/chat', { method: 'POST', body: { message, previousInteractionId }, silentError: true, skipAuthRedirect: true }),
+    // AI Assistant (Gemini) & Demand Prediction
+    aiChat: (message, previousInteractionId = null, language = null) => {
+      const lang = language || (typeof localStorage !== 'undefined' ? localStorage.getItem('fb_lang') || 'en' : 'en');
+      return request('/ai/chat', { method: 'POST', body: { message, previousInteractionId, language: lang }, silentError: true, skipAuthRedirect: true });
+    },
+    demandForecast: (refresh = false) =>
+      request(`/analytics/demand-forecast${refresh ? '?refresh=true' : ''}`, { noCache: refresh }),
 
     // Reports & Certificates
     downloadDonorCertificate: () => downloadProtectedFile('/api/reports/donor/certificate.pdf', 'foodbridge-impact-certificate.pdf'),
@@ -344,7 +352,16 @@ const FoodBridgeAPI = (() => {
     createAssignment: (payload) => request('/assignments', { method: 'POST', body: payload }),
     openDeliveries: (city) => request(`/assignments${city ? `?city=${encodeURIComponent(city)}` : ''}`),
     myDeliveries: () => request('/deliveries/my'),
-    deliveryById: (id) => request(`/deliveries/${id}`),
+    myOptimizedRoute: (lat = null, lng = null) => {
+      const qs = new URLSearchParams();
+      if (lat !== null && lat !== undefined) qs.set('lat', lat);
+      if (lng !== null && lng !== undefined) qs.set('lng', lng);
+      return request(`/deliveries/my/optimized-route${qs.toString() ? `?${qs}` : ''}`, { noCache: true });
+    },
+    deliveryById: (id, noCache = false) => request(`/deliveries/${id}`, { noCache }),
+    deliveryByRequest: (requestId) => request(`/deliveries/by-request/${requestId}`, { silentError: true }),
+    updateDeliveryLocation: (id, latitude, longitude) =>
+      request(`/deliveries/${id}/location`, { method: 'PUT', body: { latitude, longitude }, silentError: true }),
     claimDelivery: (id) => request(`/assignments/${id}/accept`, { method: 'PUT' }),
     pickupDelivery: (id, payload) => request(`/deliveries/${id}/pickup`, { method: 'PUT', body: payload }),
     confirmDelivery: (id, payload) => request(`/deliveries/${id}/confirm`, { method: 'PUT', body: payload }),

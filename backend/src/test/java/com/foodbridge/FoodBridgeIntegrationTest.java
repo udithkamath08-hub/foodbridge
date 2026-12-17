@@ -584,8 +584,70 @@ class FoodBridgeIntegrationTest {
         mockMvc.perform(post("/api/ai/chat")
                         .header("Authorization", "Bearer " + donorToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("message", "What is our live CO2 and water impact?"))))
+                        .content(objectMapper.writeValueAsString(Map.of("message", "What is our live CO2 and water impact?", "language", "hi"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.reply").isNotEmpty());
+    }
+
+    @Test
+    void testRoadmapFeaturesDemandForecastOtpAndLiveGps() throws Exception {
+        String adminToken = loginAndGetToken("admin@foodbridge.org", "Admin@123");
+        String donorToken = loginAndGetToken("donor@foodbridge.org", "Donor@123");
+        String volToken = loginAndGetToken("volunteer@foodbridge.org", "Volunteer@123");
+
+        // 1. AI Demand Prediction & Advanced Waste Analytics
+        mockMvc.perform(get("/api/analytics/demand-forecast").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.wasteEfficiency.rescueEfficiencyPct").isNumber())
+                .andExpect(jsonPath("$.categoryForecasts").isArray())
+                .andExpect(jsonPath("$.cityHotspots").isArray())
+                .andExpect(jsonPath("$.aiRecommendations").isArray());
+
+        // Volunteer cannot access admin/donor/ngo demand forecast
+        mockMvc.perform(get("/api/analytics/demand-forecast").header("Authorization", "Bearer " + volToken))
+                .andExpect(status().isForbidden());
+
+        // 2. Email & SMS OTP Verification flow
+        mockMvc.perform(get("/api/auth/verification/status").header("Authorization", "Bearer " + donorToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("donor@foodbridge.org"));
+
+        MvcResult sendRes = mockMvc.perform(post("/api/auth/verification/send")
+                        .header("Authorization", "Bearer " + donorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("channel", "SMS"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.channel").value("SMS"))
+                .andReturn();
+        String previewCode = objectMapper.readTree(sendRes.getResponse().getContentAsString()).path("demoPreviewCode").asText();
+        assertThat(previewCode).matches("\\d{6}");
+
+        mockMvc.perform(post("/api/auth/verification/verify")
+                        .header("Authorization", "Bearer " + donorToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("channel", "SMS", "code", previewCode))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.phoneVerified").value(true));
+
+        // 3. Live Volunteer GPS & Multi-Stop Route Optimization
+        mockMvc.perform(get("/api/deliveries/my/optimized-route")
+                        .header("Authorization", "Bearer " + volToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stops").isArray());
+
+        MvcResult myDelRes = mockMvc.perform(get("/api/deliveries/my").header("Authorization", "Bearer " + volToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode myDeliveries = objectMapper.readTree(myDelRes.getResponse().getContentAsString());
+        if (myDeliveries.isArray() && !myDeliveries.isEmpty()) {
+            long delId = myDeliveries.get(0).get("id").asLong();
+            mockMvc.perform(put("/api/deliveries/" + delId + "/location")
+                            .header("Authorization", "Bearer " + volToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(objectMapper.writeValueAsString(Map.of("latitude", 12.9611, "longitude", 77.6387))))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.currentLatitude").value(12.9611))
+                    .andExpect(jsonPath("$.currentLongitude").value(77.6387));
+        }
     }
 }

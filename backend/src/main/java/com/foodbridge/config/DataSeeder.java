@@ -242,6 +242,7 @@ public class DataSeeder implements CommandLineRunner {
         u.setAddress(address);
         u.setCity(city);
         u.setActive(true);
+        u.setEmailVerified(true);
         return userRepository.save(u);
     }
 

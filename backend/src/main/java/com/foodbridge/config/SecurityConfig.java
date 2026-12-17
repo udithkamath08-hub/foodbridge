@@ -91,6 +91,8 @@ public class SecurityConfig {
                             // ---- Admin only ----
                             .requestMatchers("/api/admin/**", "/api/dashboard/admin", "/api/reports/export/**").hasRole("ADMIN")
                             .requestMatchers(HttpMethod.PUT, "/api/ngos/*/verify").hasRole("ADMIN")
+                            // ---- AI Demand Prediction & Waste Analytics ----
+                            .requestMatchers(HttpMethod.GET, "/api/analytics/demand-forecast").hasAnyRole("ADMIN", "DONOR", "NGO")
                             // ---- Donor ----
                             .requestMatchers(HttpMethod.GET, "/api/reports/donor/certificate.pdf").hasAnyRole("DONOR", "ADMIN")
                             .requestMatchers(HttpMethod.POST, "/api/uploads").hasAnyRole("DONOR", "ADMIN")
@@ -104,8 +106,8 @@ public class SecurityConfig {
                             .requestMatchers(HttpMethod.POST, "/api/requests").hasAnyRole("NGO", "ADMIN")
                             .requestMatchers("/api/requests/my", "/api/dashboard/ngo").hasAnyRole("NGO", "ADMIN")
                             // ---- Volunteer / delivery ----
-                            .requestMatchers("/api/deliveries/my", "/api/dashboard/volunteer").hasAnyRole("VOLUNTEER", "ADMIN")
-                            .requestMatchers(HttpMethod.PUT, "/api/assignments/*/accept", "/api/deliveries/*/pickup").hasAnyRole("VOLUNTEER", "ADMIN")
+                            .requestMatchers("/api/deliveries/my", "/api/deliveries/my/optimized-route", "/api/dashboard/volunteer").hasAnyRole("VOLUNTEER", "ADMIN")
+                            .requestMatchers(HttpMethod.PUT, "/api/assignments/*/accept", "/api/deliveries/*/pickup", "/api/deliveries/*/location").hasAnyRole("VOLUNTEER", "ADMIN")
                             .requestMatchers(HttpMethod.PUT, "/api/deliveries/*/confirm").hasAnyRole("VOLUNTEER", "NGO", "ADMIN")
                             // ---- Public numeric-ID read endpoints (must come after /my and role-specific rules) ----
                             .requestMatchers(HttpMethod.GET,

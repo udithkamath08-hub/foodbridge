@@ -5,6 +5,105 @@
  */
 
 const FoodBridgeUI = (() => {
+  let deferredInstallPrompt = null;
+  let lastRenderedUser = null;
+  let lastHasSidebar = false;
+  let lastRenderedRole = null;
+
+  function tr(key, fallback) {
+    if (typeof FoodBridgeI18n !== 'undefined' && FoodBridgeI18n.t) {
+      return FoodBridgeI18n.t(key, fallback);
+    }
+    return fallback || key;
+  }
+
+  function initPwa() {
+    if (typeof document === 'undefined' || typeof window === 'undefined') return;
+    if (document.head) {
+      if (!document.querySelector('link[rel="manifest"]')) {
+        const l = document.createElement('link');
+        l.rel = 'manifest';
+        l.href = '/manifest.json';
+        document.head.appendChild(l);
+      }
+      if (!document.querySelector('meta[name="theme-color"]')) {
+        const m = document.createElement('meta');
+        m.name = 'theme-color';
+        m.content = '#070b14';
+        document.head.appendChild(m);
+      }
+      if (!document.querySelector('link[rel="apple-touch-icon"]')) {
+        const a = document.createElement('link');
+        a.rel = 'apple-touch-icon';
+        a.href = '/images/icon-192.png';
+        document.head.appendChild(a);
+      }
+    }
+    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('fbInstallAppBtn');
+      if (btn) btn.classList.remove('d-none');
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('fbInstallAppBtn');
+      if (btn) btn.classList.add('d-none');
+      if (typeof FoodBridgeAPI !== 'undefined') {
+        FoodBridgeAPI.showToast('FoodBridge installed on your device!', 'success');
+      }
+    });
+  }
+  initPwa();
+
+  function showInstallGuideModal() {
+    let modalEl = document.getElementById('fbInstallModal');
+    if (!modalEl) {
+      modalEl = document.createElement('div');
+      modalEl.id = 'fbInstallModal';
+      modalEl.className = 'modal fade';
+      modalEl.tabIndex = -1;
+      modalEl.innerHTML = `
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content rounded-4 border shadow">
+            <div class="modal-header border-bottom bg-cream">
+              <h6 class="modal-title fw-bold"><i class="bi bi-phone text-forest me-1"></i> Install FoodBridge Mobile App</h6>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 small">
+              <p class="text-secondary mb-3">FoodBridge is a Progressive Web App (PWA). Install it directly to your phone or desktop home screen for full-screen access, camera QR scanning, and live GPS tracking:</p>
+              <div class="p-3 rounded-3 bg-light border mb-2">
+                <strong class="text-forest d-block mb-1"><i class="bi bi-android2 me-1"></i> Android (Chrome / Edge)</strong>
+                Tap the browser menu <strong>⋮</strong> → <strong>Install app</strong> or <strong>Add to Home screen</strong>.
+              </div>
+              <div class="p-3 rounded-3 bg-light border mb-2">
+                <strong class="text-warning-emphasis d-block mb-1"><i class="bi bi-apple me-1"></i> iPhone / iPad (Safari)</strong>
+                Tap the <strong>Share</strong> icon <i class="bi bi-box-arrow-up"></i> → scroll down and tap <strong>Add to Home Screen</strong>.
+              </div>
+              <div class="p-3 rounded-3 bg-light border mb-0">
+                <strong class="text-info d-block mb-1"><i class="bi bi-laptop me-1"></i> Desktop (Chrome / Edge)</strong>
+                Click the install icon <i class="bi bi-plus-square"></i> inside the browser address bar.
+              </div>
+            </div>
+          </div>
+        </div>`;
+      document.body.appendChild(modalEl);
+    }
+    new window.bootstrap.Modal(modalEl).show();
+  }
+
+  async function triggerInstallApp() {
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      try { await deferredInstallPrompt.userChoice; } catch {}
+      deferredInstallPrompt = null;
+    } else {
+      showInstallGuideModal();
+    }
+  }
   const CATEGORY_LABELS = {
     COOKED_MEALS: 'Cooked Meals',
     BAKERY: 'Bakery & Breads',
@@ -36,53 +135,57 @@ const FoodBridgeUI = (() => {
 
   const ROLE_MENUS = {
     DONOR: {
+      titleKey: 'sb_donor_title',
       title: 'Donor Portal',
       icon: 'bi-egg-fried',
       badge: 'bg-warning-subtle text-warning-emphasis',
       links: [
-        { href: '/pages/donor-dashboard.html', label: 'Donor Dashboard', icon: 'bi-speedometer2' },
-        { href: '/pages/donor-add-donation.html', label: 'Add Food Donation', icon: 'bi-plus-circle' },
-        { href: '/pages/donor-donations.html', label: 'My Donations', icon: 'bi-box-seam' },
-        { href: '/pages/donor-profile.html', label: 'Profile & Feedback', icon: 'bi-person-gear' },
+        { href: '/pages/donor-dashboard.html', labelKey: 'sb_donor_dash', label: 'Donor Dashboard', icon: 'bi-speedometer2' },
+        { href: '/pages/donor-add-donation.html', labelKey: 'sb_donor_add', label: 'Add Food Donation', icon: 'bi-plus-circle' },
+        { href: '/pages/donor-donations.html', labelKey: 'sb_donor_my', label: 'My Donations', icon: 'bi-box-seam' },
+        { href: '/pages/donor-profile.html', labelKey: 'sb_donor_profile', label: 'Profile & Feedback', icon: 'bi-person-gear' },
       ],
     },
     NGO: {
+      titleKey: 'sb_ngo_title',
       title: 'NGO Portal',
       icon: 'bi-heart-pulse',
       badge: 'bg-success-subtle text-success-emphasis',
       links: [
-        { href: '/pages/ngo-dashboard.html', label: 'NGO Dashboard', icon: 'bi-speedometer2' },
-        { href: '/pages/marketplace.html', label: 'Available Food', icon: 'bi-shop' },
-        { href: '/pages/ngo-request-food.html', label: 'Request Food', icon: 'bi-bag-plus' },
-        { href: '/pages/ngo-requests.html', label: 'My Requests', icon: 'bi-list-check' },
-        { href: '/pages/ngo-tracking.html', label: 'Donation Tracking', icon: 'bi-geo-alt' },
-        { href: '/pages/ngo-profile.html', label: 'Profile & Verification', icon: 'bi-patch-check' },
+        { href: '/pages/ngo-dashboard.html', labelKey: 'sb_ngo_dash', label: 'NGO Dashboard', icon: 'bi-speedometer2' },
+        { href: '/pages/marketplace.html', labelKey: 'nav_food', label: 'Available Food', icon: 'bi-shop' },
+        { href: '/pages/ngo-request-food.html', labelKey: 'sb_ngo_req', label: 'Request Food', icon: 'bi-bag-plus' },
+        { href: '/pages/ngo-requests.html', labelKey: 'sb_ngo_my_req', label: 'My Requests', icon: 'bi-list-check' },
+        { href: '/pages/ngo-tracking.html', labelKey: 'sb_ngo_track', label: 'Donation Tracking', icon: 'bi-geo-alt' },
+        { href: '/pages/ngo-profile.html', labelKey: 'sb_ngo_profile', label: 'Profile & Verification', icon: 'bi-patch-check' },
       ],
     },
     VOLUNTEER: {
+      titleKey: 'sb_vol_title',
       title: 'Volunteer Portal',
       icon: 'bi-bicycle',
       badge: 'bg-info-subtle text-info-emphasis',
       links: [
-        { href: '/pages/volunteer-dashboard.html', label: 'Volunteer Dashboard', icon: 'bi-speedometer2' },
-        { href: '/pages/volunteer-assignments.html', label: 'Available Assignments', icon: 'bi-truck' },
-        { href: '/pages/volunteer-my-assignments.html', label: 'My Assignments', icon: 'bi-clipboard-check' },
-        { href: '/pages/volunteer-profile.html', label: 'Profile & Availability', icon: 'bi-person-gear' },
+        { href: '/pages/volunteer-dashboard.html', labelKey: 'sb_vol_dash', label: 'Volunteer Dashboard', icon: 'bi-speedometer2' },
+        { href: '/pages/volunteer-assignments.html', labelKey: 'sb_vol_avail', label: 'Available Assignments', icon: 'bi-truck' },
+        { href: '/pages/volunteer-my-assignments.html', labelKey: 'sb_vol_my', label: 'My Assignments', icon: 'bi-clipboard-check' },
+        { href: '/pages/volunteer-profile.html', labelKey: 'sb_vol_profile', label: 'Profile & Availability', icon: 'bi-person-gear' },
       ],
     },
     ADMIN: {
+      titleKey: 'sb_admin_title',
       title: 'Admin Console',
       icon: 'bi-shield-lock',
       badge: 'bg-primary-subtle text-primary-emphasis',
       links: [
-        { href: '/pages/admin-dashboard.html', label: 'Admin Dashboard', icon: 'bi-speedometer2' },
-        { href: '/pages/admin-users.html', label: 'User Management', icon: 'bi-people' },
-        { href: '/pages/admin-ngo-verification.html', label: 'NGO Verification', icon: 'bi-patch-check' },
-        { href: '/pages/admin-donations.html', label: 'Donation Management', icon: 'bi-box-seam' },
-        { href: '/pages/admin-requests.html', label: 'Request Management', icon: 'bi-inbox' },
-        { href: '/pages/admin-volunteers.html', label: 'Volunteer Management', icon: 'bi-bicycle' },
-        { href: '/pages/admin-deliveries.html', label: 'Delivery Management', icon: 'bi-truck' },
-        { href: '/pages/admin-reports.html', label: 'Reports & Analytics', icon: 'bi-bar-chart-line' },
+        { href: '/pages/admin-dashboard.html', labelKey: 'sb_admin_dash', label: 'Admin Dashboard', icon: 'bi-speedometer2' },
+        { href: '/pages/admin-users.html', labelKey: 'sb_admin_users', label: 'User Management', icon: 'bi-people' },
+        { href: '/pages/admin-ngo-verification.html', labelKey: 'sb_admin_ngo', label: 'NGO Verification', icon: 'bi-patch-check' },
+        { href: '/pages/admin-donations.html', labelKey: 'sb_admin_don', label: 'Donation Management', icon: 'bi-box-seam' },
+        { href: '/pages/admin-requests.html', labelKey: 'sb_admin_req', label: 'Request Management', icon: 'bi-inbox' },
+        { href: '/pages/admin-volunteers.html', labelKey: 'sb_admin_vol', label: 'Volunteer Management', icon: 'bi-bicycle' },
+        { href: '/pages/admin-deliveries.html', labelKey: 'sb_admin_del', label: 'Delivery Management', icon: 'bi-truck' },
+        { href: '/pages/admin-reports.html', labelKey: 'sb_admin_rep', label: 'Reports & Analytics', icon: 'bi-bar-chart-line' },
       ],
     },
   };
@@ -176,10 +279,16 @@ const FoodBridgeUI = (() => {
   }
 
   function renderNavbar(user, hasSidebar = false) {
+    lastRenderedUser = user;
+    lastHasSidebar = hasSidebar;
     const mount = document.getElementById('fb-navbar-mount');
     if (!mount) return;
     const e = FoodBridgeAPI.escapeHtml;
     const dashUrl = user ? FoodBridgeAPI.roleDashboardUrl(user.role) : '/pages/login.html';
+    const langs = (typeof FoodBridgeI18n !== 'undefined' && FoodBridgeI18n.LANGUAGES) || [{ code: 'en', short: 'EN', label: 'English' }];
+    const currentLang = (typeof FoodBridgeI18n !== 'undefined' && FoodBridgeI18n.getLang()) || 'en';
+    const currentLangObj = langs.find((l) => l.code === currentLang) || langs[0];
+    const isStandalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
 
     const navItem = (href, label) => {
       const active = matchesPath(href);
@@ -209,17 +318,38 @@ const FoodBridgeUI = (() => {
 
           <div class="collapse navbar-collapse" id="fbTopNav">
             <ul class="navbar-nav mx-auto mb-2 mb-lg-0 gap-lg-1 small">
-              ${navItem('/pages/index.html', 'Home')}
-              ${navItem('/pages/marketplace.html', 'Available Food')}
-              ${navItem('/pages/how-it-works.html', 'How It Works')}
-              ${navItem('/pages/food-safety.html', 'Food Safety')}
-              ${navItem('/pages/about.html', 'About Us')}
-              ${navItem('/pages/contact.html', 'Contact')}
-              ${user ? `<li class="nav-item"><a class="nav-link fw-bold px-2.5 rounded-3 text-forest" href="${dashUrl}"><i class="bi bi-speedometer2 me-1"></i>My Portal</a></li>` : ''}
+              ${navItem('/pages/index.html', tr('nav_home', 'Home'))}
+              ${navItem('/pages/marketplace.html', tr('nav_food', 'Available Food'))}
+              ${navItem('/pages/how-it-works.html', tr('nav_how', 'How It Works'))}
+              ${navItem('/pages/food-safety.html', tr('nav_safety', 'Food Safety'))}
+              ${navItem('/pages/about.html', tr('nav_about', 'About Us'))}
+              ${navItem('/pages/contact.html', tr('nav_contact', 'Contact'))}
+              ${user ? `<li class="nav-item"><a class="nav-link fw-bold px-2.5 rounded-3 text-forest" href="${dashUrl}"><i class="bi bi-speedometer2 me-1"></i>${tr('nav_portal', 'My Portal')}</a></li>` : ''}
             </ul>
 
-            <div class="d-flex align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <!-- Multilingual Switcher -->
+              <div class="dropdown">
+                <button class="btn btn-outline-secondary btn-sm rounded-3 py-1.5 px-2" type="button" data-bs-toggle="dropdown" aria-label="Language" title="Switch Language">
+                  <i class="bi bi-translate me-1"></i><span class="small fw-semibold">${e(currentLangObj.short)}</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end shadow border small rounded-3">
+                  ${langs.map((l) => `
+                    <li><button type="button" class="dropdown-item fb-lang-opt ${l.code === currentLang ? 'active fw-bold' : ''}" data-lang="${l.code}">${e(l.label)}</button></li>
+                  `).join('')}
+                </ul>
+              </div>
+
+              ${!isStandalone ? `
+                <button type="button" id="fbInstallAppBtn" class="btn btn-outline-success btn-sm rounded-3 py-1.5 px-2.5 d-none d-md-inline-flex align-items-center gap-1" title="Install Mobile App">
+                  <i class="bi bi-phone"></i><span class="small fw-semibold">${tr('nav_install', 'Install App')}</span>
+                </button>` : ''}
+
               ${user ? `
+                <button type="button" id="fbVerifyOtpBtn" class="btn ${user.emailVerified && user.phoneVerified ? 'btn-outline-success' : 'btn-outline-warning'} btn-sm rounded-3 py-1.5 px-2" title="Email &amp; SMS OTP Verification">
+                  <i class="bi ${user.emailVerified && user.phoneVerified ? 'bi-shield-check' : 'bi-shield-exclamation'}"></i>
+                  <span class="d-none d-xxl-inline ms-1 small">${user.emailVerified && user.phoneVerified ? 'Verified' : tr('nav_verify', 'Verify OTP')}</span>
+                </button>
                 <div class="dropdown">
                   <button class="btn btn-outline-secondary position-relative rounded-3 btn-sm py-1.5 px-2.5" type="button" data-bs-toggle="dropdown" aria-label="Notifications">
                     <i class="bi bi-bell"></i>
@@ -227,8 +357,8 @@ const FoodBridgeUI = (() => {
                   </button>
                   <div class="dropdown-menu dropdown-menu-end shadow border fb-notif-menu p-0 rounded-4 overflow-hidden">
                     <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom bg-cream">
-                      <strong class="small">Notifications</strong>
-                      <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-forest fw-semibold" id="fbMarkAllRead">Mark all read</button>
+                      <strong class="small">${tr('nav_notifications', 'Notifications')}</strong>
+                      <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none text-forest fw-semibold" id="fbMarkAllRead">${tr('nav_mark_read', 'Mark all read')}</button>
                     </div>
                     <div id="fbNotifList" class="list-group list-group-flush small">
                       <div class="p-3 text-center text-muted">Loading...</div>
@@ -249,13 +379,29 @@ const FoodBridgeUI = (() => {
                   <i class="bi bi-box-arrow-right"></i>
                 </button>
               ` : `
-                <a href="/pages/login.html" class="btn btn-outline-secondary btn-sm px-3 rounded-3 fw-semibold">Sign in</a>
-                <a href="/pages/register.html" class="btn btn-forest btn-sm px-3 rounded-3">Register</a>
+                <a href="/pages/login.html" class="btn btn-outline-secondary btn-sm px-3 rounded-3 fw-semibold">${tr('nav_signin', 'Sign in')}</a>
+                <a href="/pages/register.html" class="btn btn-forest btn-sm px-3 rounded-3">${tr('nav_register', 'Register')}</a>
               `}
             </div>
           </div>
         </div>
       </nav>`;
+
+    document.getElementById('fbInstallAppBtn')?.addEventListener('click', triggerInstallApp);
+    document.getElementById('fbVerifyOtpBtn')?.addEventListener('click', showVerificationModal);
+    mount.querySelectorAll('.fb-lang-opt').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (typeof FoodBridgeI18n !== 'undefined') {
+          FoodBridgeI18n.setLang(btn.dataset.lang);
+          renderNavbar(lastRenderedUser, lastHasSidebar);
+          if (lastRenderedRole) renderRoleSidebar(lastRenderedRole);
+          renderFooter();
+          const aiInput = document.getElementById('fbAiInput');
+          if (aiInput) aiInput.placeholder = tr('ai_placeholder', 'Ask BridgeBot anything...');
+          FoodBridgeAPI.showToast(`Language switched to ${btn.textContent.trim()}`, 'info');
+        }
+      });
+    });
 
     if (user) {
       document.getElementById('fbLogoutBtn')?.addEventListener('click', () => {
@@ -311,27 +457,29 @@ const FoodBridgeUI = (() => {
   }
 
   function renderRoleSidebar(role) {
+    lastRenderedRole = role;
     const config = ROLE_MENUS[role];
     if (!config) return;
+    const portalTitle = tr(config.titleKey, config.title);
     const html = `
       <div class="px-2 pb-3 mb-3 border-bottom">
         <span class="badge ${config.badge} rounded-pill mb-2">
           <i class="bi ${config.icon} me-1"></i>${role}
         </span>
-        <h6 class="fw-bold mb-0">${config.title}</h6>
+        <h6 class="fw-bold mb-0">${portalTitle}</h6>
       </div>
       <nav class="nav flex-column">
         ${config.links.map((lk) => `
           <a href="${lk.href}" class="nav-link ${matchesPath(lk.href) ? 'active' : ''}">
             <i class="bi ${lk.icon}"></i>
-            <span>${lk.label}</span>
+            <span>${tr(lk.labelKey, lk.label)}</span>
           </a>`).join('')}
         <hr class="my-3">
         <a href="/pages/food-safety.html" class="nav-link ${matchesPath('/pages/food-safety.html') ? 'active' : ''}">
-          <i class="bi bi-shield-check"></i> Food Safety Guidelines
+          <i class="bi bi-shield-check"></i> ${tr('sb_safety', 'Food Safety Guidelines')}
         </a>
         <a href="/pages/index.html" class="nav-link">
-          <i class="bi bi-house"></i> Public Home
+          <i class="bi bi-house"></i> ${tr('sb_public_home', 'Public Home')}
         </a>
       </nav>`;
 
@@ -342,7 +490,7 @@ const FoodBridgeUI = (() => {
       mobile.innerHTML = `
         <div class="offcanvas offcanvas-start" tabindex="-1" id="fbMobileSidebar">
           <div class="offcanvas-header border-bottom">
-            <h6 class="offcanvas-title font-display fw-bold">FoodBridge ${config.title}</h6>
+            <h6 class="offcanvas-title font-display fw-bold">FoodBridge ${portalTitle}</h6>
             <button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button>
           </div>
           <div class="offcanvas-body">${html}</div>
@@ -362,28 +510,28 @@ const FoodBridgeUI = (() => {
                 <img src="/images/logo-leaf.svg" alt="FoodBridge" width="30" height="30" class="rounded-3" />
                 <strong class="font-display fs-5 text-white">FoodBridge</strong>
               </div>
-              <p class="text-secondary mb-0">Connecting food donors, verified NGOs, and volunteer couriers to eliminate preventable food waste safely and transparently.</p>
+              <p class="text-secondary mb-0">${tr('ft_desc', 'Connecting food donors, verified NGOs, and volunteer couriers to eliminate preventable food waste safely and transparently.')}</p>
             </div>
             <div class="col-6 col-lg-2">
-              <h6 class="fw-bold text-white mb-2">Platform</h6>
+              <h6 class="fw-bold text-white mb-2">${tr('ft_platform', 'Platform')}</h6>
               <ul class="list-unstyled d-flex flex-column gap-1.5 mb-0">
-                <li><a href="/pages/index.html" class="text-secondary text-decoration-none">Home</a></li>
-                <li><a href="/pages/marketplace.html" class="text-secondary text-decoration-none">Available Food</a></li>
-                <li><a href="/pages/how-it-works.html" class="text-secondary text-decoration-none">How It Works</a></li>
-                <li><a href="/pages/food-safety.html" class="text-secondary text-decoration-none">Food Safety Guidelines</a></li>
+                <li><a href="/pages/index.html" class="text-secondary text-decoration-none">${tr('nav_home', 'Home')}</a></li>
+                <li><a href="/pages/marketplace.html" class="text-secondary text-decoration-none">${tr('nav_food', 'Available Food')}</a></li>
+                <li><a href="/pages/how-it-works.html" class="text-secondary text-decoration-none">${tr('nav_how', 'How It Works')}</a></li>
+                <li><a href="/pages/food-safety.html" class="text-secondary text-decoration-none">${tr('sb_safety', 'Food Safety Guidelines')}</a></li>
               </ul>
             </div>
             <div class="col-6 col-lg-2">
-              <h6 class="fw-bold text-white mb-2">Organization</h6>
+              <h6 class="fw-bold text-white mb-2">${tr('ft_org', 'Organization')}</h6>
               <ul class="list-unstyled d-flex flex-column gap-1.5 mb-0">
-                <li><a href="/pages/about.html" class="text-secondary text-decoration-none">About Us</a></li>
-                <li><a href="/pages/contact.html" class="text-secondary text-decoration-none">Contact Us</a></li>
-                <li><a href="/pages/login.html" class="text-secondary text-decoration-none">Sign In</a></li>
-                <li><a href="/pages/register.html" class="text-secondary text-decoration-none">Register</a></li>
+                <li><a href="/pages/about.html" class="text-secondary text-decoration-none">${tr('nav_about', 'About Us')}</a></li>
+                <li><a href="/pages/contact.html" class="text-secondary text-decoration-none">${tr('nav_contact', 'Contact Us')}</a></li>
+                <li><a href="/pages/login.html" class="text-secondary text-decoration-none">${tr('nav_signin', 'Sign In')}</a></li>
+                <li><a href="/pages/register.html" class="text-secondary text-decoration-none">${tr('nav_register', 'Register')}</a></li>
               </ul>
             </div>
             <div class="col-lg-4">
-              <h6 class="fw-bold text-white mb-2">Contact Information</h6>
+              <h6 class="fw-bold text-white mb-2">${tr('ft_contact', 'Contact Information')}</h6>
               <p class="text-secondary mb-1"><i class="bi bi-geo-alt text-forest me-1"></i>100 Residency Road, Indiranagar, Bengaluru 560038</p>
               <p class="text-secondary mb-1"><i class="bi bi-telephone text-forest me-1"></i>+91-98000-00001 (24×7 Dispatch Desk)</p>
               <p class="text-secondary mb-2"><i class="bi bi-envelope text-forest me-1"></i>support@foodbridge.org</p>
@@ -392,6 +540,106 @@ const FoodBridgeUI = (() => {
           </div>
         </div>
       </footer>`;
+  }
+
+  async function showVerificationModal() {
+    let modalEl = document.getElementById('fbOtpModal');
+    if (!modalEl) {
+      modalEl = document.createElement('div');
+      modalEl.id = 'fbOtpModal';
+      modalEl.className = 'modal fade';
+      modalEl.tabIndex = -1;
+      modalEl.innerHTML = `
+        <div class="modal-dialog modal-dialog-centered">
+          <div class="modal-content rounded-4 border shadow">
+            <div class="modal-header border-bottom bg-cream">
+              <h6 class="modal-title fw-bold"><i class="bi bi-shield-check text-forest me-1"></i> Email &amp; SMS OTP Verification</h6>
+              <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4 small" id="fbOtpBody">Loading status...</div>
+          </div>
+        </div>`;
+      document.body.appendChild(modalEl);
+    }
+    const modal = new window.bootstrap.Modal(modalEl);
+    modal.show();
+
+    const body = document.getElementById('fbOtpBody');
+    const e = FoodBridgeAPI.escapeHtml;
+
+    async function refreshStatus() {
+      try {
+        const st = await FoodBridgeAPI.verificationStatus();
+        body.innerHTML = `
+          <div class="d-flex flex-column gap-3">
+            <div class="p-3 rounded-3 bg-light border">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <div>
+                  <strong><i class="bi bi-envelope text-forest me-1"></i> Email Verification</strong>
+                  <div class="text-muted">${e(st.email || 'Not set')}</div>
+                </div>
+                ${st.emailVerified
+                  ? '<span class="badge badge-soft-success rounded-pill px-2.5 py-1"><i class="bi bi-check-circle me-1"></i>Verified</span>'
+                  : '<button type="button" class="btn btn-forest btn-sm rounded-3 fb-send-otp" data-ch="EMAIL">Send Email OTP</button>'}
+              </div>
+              <div class="text-muted" style="font-size:0.72rem;">Alert Email Provider: <code>${e(st.emailProvider)}</code></div>
+            </div>
+
+            <div class="p-3 rounded-3 bg-light border">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <div>
+                  <strong><i class="bi bi-phone text-warning-emphasis me-1"></i> SMS Phone Verification</strong>
+                  <div class="text-muted">${e(st.phone || 'Add phone in Profile first')}</div>
+                </div>
+                ${st.phoneVerified
+                  ? '<span class="badge badge-soft-success rounded-pill px-2.5 py-1"><i class="bi bi-check-circle me-1"></i>Verified</span>'
+                  : `<button type="button" class="btn btn-harvest btn-sm rounded-3 fb-send-otp" data-ch="SMS" ${!st.phone ? 'disabled' : ''}>Send SMS OTP</button>`}
+              </div>
+              <div class="text-muted" style="font-size:0.72rem;">Alert SMS Provider: <code>${e(st.smsProvider)}</code></div>
+            </div>
+
+            <div id="fbOtpEntryBox" class="d-none p-3 rounded-3 bg-cream border">
+              <div id="fbOtpFeedback" class="mb-2"></div>
+              <form id="fbOtpVerifyForm" class="d-flex gap-2">
+                <input type="hidden" id="fbOtpChannel" value="EMAIL" />
+                <input type="text" id="fbOtpInput" class="form-control form-control-sm font-monospace text-center fs-6" maxlength="6" pattern="\\d{6}" placeholder="Enter 6-digit OTP" required />
+                <button type="submit" class="btn btn-forest btn-sm rounded-3 px-3">Verify</button>
+              </form>
+            </div>
+          </div>`;
+
+        body.querySelectorAll('.fb-send-otp').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            try {
+              const res = await FoodBridgeAPI.sendVerificationOtp(btn.dataset.ch);
+              const entry = document.getElementById('fbOtpEntryBox');
+              const fb = document.getElementById('fbOtpFeedback');
+              document.getElementById('fbOtpChannel').value = res.channel;
+              entry.classList.remove('d-none');
+              fb.innerHTML = `<div class="alert alert-info py-2 px-3 mb-0 small">${e(res.message)}${res.demoPreviewCode ? `<div class="mt-1"><strong>One-Time Preview Code:</strong> <code class="fs-6 text-warning">${e(res.demoPreviewCode)}</code></div>` : ''}</div>`;
+              document.getElementById('fbOtpInput').focus();
+            } finally {
+              btn.disabled = false;
+            }
+          });
+        });
+
+        document.getElementById('fbOtpVerifyForm')?.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const ch = document.getElementById('fbOtpChannel').value;
+          const code = document.getElementById('fbOtpInput').value.trim();
+          const updatedUser = await FoodBridgeAPI.verifyOtpCode(ch, code);
+          FoodBridgeAPI.saveSession(FoodBridgeAPI.getToken(), updatedUser);
+          FoodBridgeAPI.showToast(`${ch} verified successfully!`, 'success');
+          renderNavbar(updatedUser, lastHasSidebar);
+          refreshStatus();
+        });
+      } catch (err) {
+        body.innerHTML = `<div class="alert alert-danger mb-0">${e(err.message || 'Unable to load verification status')}</div>`;
+      }
+    }
+    refreshStatus();
   }
 
   async function loadAuthenticatedQr(imgEl, qrUrl) {
@@ -479,7 +727,7 @@ const FoodBridgeUI = (() => {
         </button>
       </div>
       <div id="fbAiMessages" class="fb-ai-messages">
-        <div class="fb-ai-msg bot">Hi! I'm <strong>BridgeBot</strong>, your FoodBridge AI assistant. Ask me about posting surplus food, USDA FoodKeeper safety tips, allergen checks, QR verification, or live sustainability impact!</div>
+        <div class="fb-ai-msg bot">${tr('ai_greeting', "Hi! I'm BridgeBot, your FoodBridge AI assistant. Ask me about posting surplus food, USDA FoodKeeper safety tips, live GPS routes, QR verification, or demand forecasts!")}</div>
       </div>
       <div id="fbAiChips" class="fb-ai-chips">
         <button type="button" class="fb-ai-chip" data-q="What is FoodBridge's live environmental impact right now?">Live impact</button>
@@ -488,7 +736,7 @@ const FoodBridgeUI = (() => {
         <button type="button" class="fb-ai-chip" data-q="How do I download a Donor Sustainability Impact Certificate?">Impact PDF</button>
       </div>
       <form id="fbAiForm" class="fb-ai-form">
-        <input type="text" id="fbAiInput" class="form-control form-control-sm rounded-3" placeholder="Ask BridgeBot anything..." maxlength="1000" autocomplete="off" required />
+        <input type="text" id="fbAiInput" class="form-control form-control-sm rounded-3" placeholder="${tr('ai_placeholder', 'Ask BridgeBot anything...')}" maxlength="1000" autocomplete="off" required />
         <button type="submit" id="fbAiSend" class="btn btn-forest btn-sm rounded-3 px-3" aria-label="Send message">
           <i class="bi bi-send-fill"></i>
         </button>
@@ -561,6 +809,8 @@ const FoodBridgeUI = (() => {
   return {
     CATEGORY_LABELS, DIETARY_LABELS, FALLBACK_FOOD_IMG, TRACKING_STAGES,
     statusBadge, expiryBadge, renderTrackingStepper, formatDateTime, timeAgo,
-    googleMapsUrl, googleMapsDirectionsUrl, renderNavbar, renderRoleSidebar, renderFooter, loadNotifications, showQrModal, loadAuthenticatedQr, mountAiChatWidget,
+    googleMapsUrl, googleMapsDirectionsUrl, renderNavbar, renderRoleSidebar, renderFooter,
+    loadNotifications, showQrModal, loadAuthenticatedQr, mountAiChatWidget,
+    showVerificationModal, triggerInstallApp, showInstallGuideModal,
   };
 })();

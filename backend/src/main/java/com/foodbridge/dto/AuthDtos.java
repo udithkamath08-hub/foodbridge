@@ -54,6 +54,15 @@ public class AuthDtos {
             @NotNull VerificationStatus status
     ) {}
 
+    public record SendOtpRequest(
+            @NotBlank(message = "Channel is required (EMAIL or SMS)") @Size(max = 16) String channel
+    ) {}
+
+    public record VerifyOtpRequest(
+            @NotBlank(message = "Channel is required (EMAIL or SMS)") @Size(max = 16) String channel,
+            @NotBlank(message = "6-digit verification code is required") @Size(min = 6, max = 6) String code
+    ) {}
+
     public record NgoSummary(
             Long id,
             Long userId,
@@ -121,6 +130,8 @@ public class AuthDtos {
             String address,
             String city,
             boolean verified,
+            boolean emailVerified,
+            boolean phoneVerified,
             boolean active,
             LocalDateTime createdAt
     ) {
@@ -171,7 +182,8 @@ public class AuthDtos {
                     user.getId(), profileId, user.getFullName(), user.getEmail(), user.getRole(),
                     orgName, orgType, regNo, verDetails, verStatus, avail, prefs, cap, accepting,
                     vehicle, user.getPhone(), user.getAddress(), user.getCity(),
-                    verStatus == VerificationStatus.VERIFIED, user.isActive(), user.getCreatedAt()
+                    verStatus == VerificationStatus.VERIFIED, user.isEmailVerified(), user.isPhoneVerified(),
+                    user.isActive(), user.getCreatedAt()
             );
         }
     }

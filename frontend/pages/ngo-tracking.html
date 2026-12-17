@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#070b14" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/images/icon-192.png" />
   <title>Donation Tracking — FoodBridge</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
@@ -32,6 +35,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="/js/api.js"></script>
+  <script src="/js/i18n.js"></script>
   <script src="/js/layout.js"></script>
   <script>
     (async () => {
@@ -69,6 +73,9 @@
                   <span class="text-muted d-block" style="font-size:0.62rem;">QR VERIFICATION CODE</span>
                   <strong class="font-monospace">${e(r.qrVerificationToken)}</strong>
                 </div>
+                <button type="button" class="btn btn-outline-info btn-sm rounded-3 gps-btn ${r.needsVolunteer && ['VOLUNTEER_ASSIGNED', 'PICKED_UP', 'DELIVERED', 'COMPLETED'].includes(r.status) ? '' : 'd-none'}" data-req-id="${r.id}">
+                  <i class="bi bi-broadcast me-1"></i> Live GPS
+                </button>
                 <button type="button" class="btn btn-outline-secondary btn-sm rounded-3 qr-btn" data-id="${r.id}" data-url="${e(r.qrCodeUrl)}" data-title="${e(r.listingTitle)}">
                   <i class="bi bi-qr-code"></i> Show QR
                 </button>
@@ -81,6 +88,18 @@
 
         box.querySelectorAll('.qr-btn').forEach((b) => b.addEventListener('click', () => {
           FoodBridgeUI.showQrModal(`Handover QR #${b.dataset.id}`, b.dataset.url, b.dataset.title);
+        }));
+        box.querySelectorAll('.gps-btn').forEach((b) => b.addEventListener('click', async () => {
+          try {
+            const del = await FoodBridgeAPI.deliveryByRequest(b.dataset.reqId);
+            if (del && del.id) {
+              window.location.href = `/pages/delivery-details.html?id=${del.id}`;
+            } else {
+              FoodBridgeAPI.showToast('No courier assigned to this delivery yet.', 'info');
+            }
+          } catch {
+            FoodBridgeAPI.showToast('Delivery tracking is not yet active for this request.', 'info');
+          }
         }));
       }
       document.getElementById('refreshBtn').addEventListener('click', load);

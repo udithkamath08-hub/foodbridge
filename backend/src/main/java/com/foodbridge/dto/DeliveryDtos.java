@@ -3,9 +3,13 @@ package com.foodbridge.dto;
 import com.foodbridge.enums.*;
 
 import com.foodbridge.entity.*;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class DeliveryDtos {
 
@@ -24,6 +28,36 @@ public class DeliveryDtos {
             @Size(max = 20) String handoverCode,
             @Size(max = 512) String qrToken,
             @Size(max = 1000) String deliveryNotes
+    ) {}
+
+    public record UpdateLocationRequest(
+            @NotNull @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
+            @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude
+    ) {}
+
+    public record OptimizedRouteStop(
+            int sequence,
+            Long deliveryId,
+            String stopType, // PICKUP or DROPOFF
+            String organizationName,
+            String listingTitle,
+            String address,
+            String city,
+            double latitude,
+            double longitude,
+            double legDistanceKm,
+            int legEtaMinutes,
+            Integer servings
+    ) {}
+
+    public record OptimizedRouteResponse(
+            double startLatitude,
+            double startLongitude,
+            int totalStops,
+            double totalDistanceKm,
+            int totalEstimatedMinutes,
+            String googleMapsMultiStopUrl,
+            List<OptimizedRouteStop> stops
     ) {}
 
     public record DeliveryResponse(
@@ -56,6 +90,9 @@ public class DeliveryDtos {
             Double pickupLongitude,
             Double dropoffLatitude,
             Double dropoffLongitude,
+            Double currentLatitude,
+            Double currentLongitude,
+            LocalDateTime locationUpdatedAt,
             Double estimatedDistanceKm,
             String deliveryNotes,
             String handoverCodeHint,
@@ -119,6 +156,9 @@ public class DeliveryDtos {
                     pickupLng != null ? pickupLng : donation.getLongitude(),
                     dropoffLat,
                     dropoffLng,
+                    d.getCurrentLatitude(),
+                    d.getCurrentLongitude(),
+                    d.getLocationUpdatedAt(),
                     d.getEstimatedDistanceKm(),
                     d.getDeliveryNotes(),
                     includeCode ? req.getHandoverCode() : null,

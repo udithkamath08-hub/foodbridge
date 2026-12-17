@@ -28,6 +28,19 @@ services:
         sync: false
       - key: FOODBRIDGE_GEMINI_MODEL
         value: gemini-3.5-flash-lite
+      # Optional Email & SMS Alert / OTP providers (HTTPS APIs, Render Free tier compatible):
+      # - key: BREVO_API_KEY
+      #   sync: false
+      # - key: RESEND_API_KEY
+      #   sync: false
+      # - key: FOODBRIDGE_ALERT_FROM_EMAIL
+      #   value: noreply@foodbridge.org
+      # - key: TWILIO_ACCOUNT_SID
+      #   sync: false
+      # - key: TWILIO_AUTH_TOKEN
+      #   sync: false
+      # - key: TWILIO_PHONE_NUMBER
+      #   sync: false
       # Uncomment or set in Render Dashboard to connect an external MySQL 8 database:
       # - key: SPRING_PROFILES_ACTIVE
       #   value: mysql

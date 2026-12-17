@@ -46,6 +46,7 @@ public class CacheInvalidationFilter extends OncePerRequestFilter {
                 && !uri.equals("/api/auth/login")
                 && !uri.startsWith("/api/ai/")
                 && !uri.startsWith("/api/public/datasets/")
+                && !uri.endsWith("/location")
                 && response.getStatus() >= 200
                 && response.getStatus() < 400) {
             readCacheService.invalidateAll();

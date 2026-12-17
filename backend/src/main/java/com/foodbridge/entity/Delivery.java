@@ -32,6 +32,10 @@ public class Delivery {
 
     private Double estimatedDistanceKm;
 
+    private Double currentLatitude;
+    private Double currentLongitude;
+    private LocalDateTime locationUpdatedAt;
+
     @Column(length = 64)
     private String qrVerificationToken;
 
@@ -80,6 +84,15 @@ public class Delivery {
 
     public Double getEstimatedDistanceKm() { return estimatedDistanceKm; }
     public void setEstimatedDistanceKm(Double estimatedDistanceKm) { this.estimatedDistanceKm = estimatedDistanceKm; }
+
+    public Double getCurrentLatitude() { return currentLatitude; }
+    public void setCurrentLatitude(Double currentLatitude) { this.currentLatitude = currentLatitude; }
+
+    public Double getCurrentLongitude() { return currentLongitude; }
+    public void setCurrentLongitude(Double currentLongitude) { this.currentLongitude = currentLongitude; }
+
+    public LocalDateTime getLocationUpdatedAt() { return locationUpdatedAt; }
+    public void setLocationUpdatedAt(LocalDateTime locationUpdatedAt) { this.locationUpdatedAt = locationUpdatedAt; }
 
     public String getQrVerificationToken() { return qrVerificationToken; }
     public void setQrVerificationToken(String qrVerificationToken) { this.qrVerificationToken = qrVerificationToken; }

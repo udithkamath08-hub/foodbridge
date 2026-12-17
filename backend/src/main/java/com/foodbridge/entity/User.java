@@ -48,6 +48,10 @@ public class User {
     @Column(nullable = false)
     private boolean active = true;
 
+    private Boolean emailVerified = Boolean.FALSE;
+
+    private Boolean phoneVerified = Boolean.FALSE;
+
     @JsonIgnore
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Donor donorProfile;
@@ -104,6 +108,12 @@ public class User {
 
     public boolean isActive() { return active; }
     public void setActive(boolean active) { this.active = active; }
+
+    public boolean isEmailVerified() { return Boolean.TRUE.equals(emailVerified); }
+    public void setEmailVerified(Boolean emailVerified) { this.emailVerified = emailVerified; }
+
+    public boolean isPhoneVerified() { return Boolean.TRUE.equals(phoneVerified); }
+    public void setPhoneVerified(Boolean phoneVerified) { this.phoneVerified = phoneVerified; }
 
     public Donor getDonorProfile() { return donorProfile; }
     public void setDonorProfile(Donor donorProfile) { this.donorProfile = donorProfile; }

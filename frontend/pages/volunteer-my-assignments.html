@@ -4,9 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#070b14" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/images/icon-192.png" />
   <title>My Assignments — FoodBridge</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet" />
   <link href="/css/style.css" rel="stylesheet" />
 </head>
 <body>
@@ -22,7 +26,34 @@
           <span class="text-forest fw-bold text-uppercase small">Volunteer Portal</span>
           <h1 class="font-display h3 fw-bold mb-0">My Delivery Assignments</h1>
         </div>
-        <a href="/pages/volunteer-assignments.html" class="btn btn-forest btn-sm rounded-3">Browse Open Assignments</a>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" id="optRouteBtn" class="btn btn-outline-success btn-sm rounded-3"><i class="bi bi-signpost-2 me-1"></i> Optimize Multi-Stop Route</button>
+          <a href="/pages/volunteer-assignments.html" class="btn btn-forest btn-sm rounded-3">Browse Open Assignments</a>
+        </div>
+      </div>
+
+      <!-- Multi-Stop Route Optimizer Panel -->
+      <div id="routeOptCard" class="fb-card p-4 mb-4 d-none">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div>
+            <span class="badge badge-soft-success rounded-pill mb-1"><i class="bi bi-signpost-split me-1"></i>Smart Route Optimizer</span>
+            <h5 class="fw-bold mb-0">Optimal Pickup &amp; Drop-off Sequence</h5>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span id="routeSummaryBadge" class="badge badge-soft-info px-3 py-2"></span>
+            <a id="routeGmapsLink" href="#" target="_blank" rel="noopener" class="btn btn-harvest btn-sm rounded-3 d-none">
+              <i class="bi bi-sign-turn-right me-1"></i> Navigate in Google Maps
+            </a>
+          </div>
+        </div>
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <div id="optRouteMap" class="fb-map-box" style="height:260px;"></div>
+          </div>
+          <div class="col-lg-6">
+            <div id="optStopsList" class="d-flex flex-column gap-2 small"></div>
+          </div>
+        </div>
       </div>
 
       <div id="myList" class="d-flex flex-column gap-3"></div>
@@ -30,7 +61,9 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/js/api.js"></script>
+  <script src="/js/i18n.js"></script>
   <script src="/js/layout.js"></script>
   <script>
     (async () => {
@@ -61,6 +94,75 @@
             <a href="/pages/delivery-details.html?id=${t.id}" class="btn btn-forest btn-sm rounded-3">View Delivery Details &amp; Update Status</a>
           </div>
         </div>`).join('');
+
+      let optMap = null;
+      async function runRouteOptimizer() {
+        const btn = document.getElementById('optRouteBtn');
+        btn.disabled = true;
+        try {
+          let lat = null, lng = null;
+          if (navigator.geolocation) {
+            await new Promise((resolve) => {
+              navigator.geolocation.getCurrentPosition(
+                (p) => { lat = p.coords.latitude; lng = p.coords.longitude; resolve(); },
+                () => resolve(),
+                { timeout: 3000 }
+              );
+            });
+          }
+          const plan = await FoodBridgeAPI.myOptimizedRoute(lat, lng);
+          const card = document.getElementById('routeOptCard');
+          card.classList.remove('d-none');
+          if (!plan.stops || !plan.stops.length) {
+            document.getElementById('routeSummaryBadge').textContent = '0 active stops';
+            document.getElementById('optStopsList').innerHTML = '<div class="text-muted">No active pending pickups or drop-offs to route right now.</div>';
+            return;
+          }
+          document.getElementById('routeSummaryBadge').textContent = `${plan.totalStops} stops · ${plan.totalDistanceKm} km · ~${plan.totalEstimatedMinutes} min`;
+          const gLink = document.getElementById('routeGmapsLink');
+          if (plan.googleMapsMultiStopUrl) {
+            gLink.href = plan.googleMapsMultiStopUrl;
+            gLink.classList.remove('d-none');
+          }
+          document.getElementById('optStopsList').innerHTML = plan.stops.map((s) => `
+            <div class="p-2.5 rounded-3 bg-light border d-flex justify-content-between align-items-center gap-2">
+              <div>
+                <span class="badge ${s.stopType === 'PICKUP' ? 'badge-soft-success' : 'badge-soft-warning'} me-1">#${s.sequence} ${s.stopType}</span>
+                <strong>${e(s.organizationName)}</strong>
+                <div class="text-muted" style="font-size:0.75rem;">${e(s.listingTitle)} (${s.servings} srv) · ${e(s.address)}</div>
+              </div>
+              <div class="text-end text-nowrap">
+                <div class="fw-bold text-forest">${s.legDistanceKm} km</div>
+                <div class="text-muted" style="font-size:0.72rem;">~${s.legEtaMinutes} min</div>
+              </div>
+            </div>`).join('');
+
+          if (typeof window.L !== 'undefined') {
+            if (optMap) optMap.remove();
+            optMap = window.L.map('optRouteMap').setView([plan.startLatitude, plan.startLongitude], 12);
+            window.L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { attribution: '&copy; OSM &copy; CARTO' }).addTo(optMap);
+            const coords = [[plan.startLatitude, plan.startLongitude]];
+            window.L.circleMarker([plan.startLatitude, plan.startLongitude], { radius: 8, fillColor: '#38bdf8', color: '#fff', weight: 2, fillOpacity: 0.95 })
+              .bindPopup('<strong>Start Location</strong>').addTo(optMap);
+            plan.stops.forEach((s) => {
+              coords.push([s.latitude, s.longitude]);
+              window.L.circleMarker([s.latitude, s.longitude], {
+                radius: 9,
+                fillColor: s.stopType === 'PICKUP' ? '#22c55e' : '#fb923c',
+                color: '#fff', weight: 2, fillOpacity: 0.95,
+              }).bindPopup(`<strong>#${s.sequence} ${s.stopType}</strong><br>${e(s.organizationName)}`).addTo(optMap);
+            });
+            const poly = window.L.polyline(coords, { color: '#22c55e', weight: 3.5, dashArray: '6,6' }).addTo(optMap);
+            optMap.fitBounds(poly.getBounds(), { padding: [26, 26], maxZoom: 14 });
+          }
+        } finally {
+          btn.disabled = false;
+        }
+      }
+      document.getElementById('optRouteBtn').addEventListener('click', runRouteOptimizer);
+      if (tasks.some((t) => ['ASSIGNED', 'EN_ROUTE_PICKUP', 'PICKED_UP'].includes(t.status))) {
+        runRouteOptimizer();
+      }
     })();
   </script>
 </body>

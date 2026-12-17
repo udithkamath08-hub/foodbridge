@@ -5,6 +5,7 @@ import com.foodbridge.entity.User;
 import com.foodbridge.exception.ApiException;
 import com.foodbridge.security.AttemptLimiter;
 import com.foodbridge.service.AuthService;
+import com.foodbridge.service.VerificationService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -23,10 +24,16 @@ public class AuthController {
 
     private final AuthService authService;
     private final AttemptLimiter attemptLimiter;
+    private final VerificationService verificationService;
 
-    public AuthController(AuthService authService, AttemptLimiter attemptLimiter) {
+    public AuthController(
+            AuthService authService,
+            AttemptLimiter attemptLimiter,
+            VerificationService verificationService
+    ) {
         this.authService = authService;
         this.attemptLimiter = attemptLimiter;
+        this.verificationService = verificationService;
     }
 
     @PostMapping("/register")
@@ -58,5 +65,29 @@ public class AuthController {
         }
         User user = authService.getByEmail(authentication.getName());
         return ResponseEntity.ok(authService.toUserSummary(user));
+    }
+
+    @GetMapping("/verification/status")
+    public ResponseEntity<VerificationService.VerificationStatusDto> verificationStatus(Authentication authentication) {
+        User user = authService.getByEmail(authentication.getName());
+        return ResponseEntity.ok(verificationService.getStatus(user));
+    }
+
+    @PostMapping("/verification/send")
+    public ResponseEntity<VerificationService.SendOtpResponse> sendOtp(
+            @Valid @RequestBody SendOtpRequest request,
+            Authentication authentication
+    ) {
+        User user = authService.getByEmail(authentication.getName());
+        return ResponseEntity.ok(verificationService.sendOtp(user, request.channel()));
+    }
+
+    @PostMapping("/verification/verify")
+    public ResponseEntity<UserSummary> verifyOtp(
+            @Valid @RequestBody VerifyOtpRequest request,
+            Authentication authentication
+    ) {
+        User user = authService.getByEmail(authentication.getName());
+        return ResponseEntity.ok(verificationService.verifyOtp(user, request.channel(), request.code()));
     }
 }

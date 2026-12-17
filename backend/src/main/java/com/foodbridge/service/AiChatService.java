@@ -58,8 +58,12 @@ public class AiChatService {
     ) {}
 
     public ChatReply chat(String userMessage, String previousInteractionId, String actorRole, String actorIdentity) {
+        return chat(userMessage, previousInteractionId, actorRole, actorIdentity, "en");
+    }
+
+    public ChatReply chat(String userMessage, String previousInteractionId, String actorRole, String actorIdentity, String language) {
         PlatformStats stats = analyticsService.getPlatformStats();
-        String systemPrompt = buildSystemInstruction(stats, actorRole, actorIdentity);
+        String systemPrompt = buildSystemInstruction(stats, actorRole, actorIdentity, language);
 
         if (apiKey.isBlank()) {
             return new ChatReply(localFallbackReply(userMessage, stats), null, "local-fallback", "rule-based");
@@ -99,6 +103,39 @@ public class AiChatService {
         }
 
         return new ChatReply(localFallbackReply(userMessage, stats), null, "local-fallback", "rule-based");
+    }
+
+    /** Reusable Gemini single-turn generation helper for demand forecasting & analytics summaries. */
+    public String generateInsight(String systemPrompt, String prompt) {
+        if (apiKey.isBlank()) return null;
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("model", model);
+            body.put("system_instruction", systemPrompt);
+            body.put("input", prompt);
+
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(INTERACTIONS_ENDPOINT))
+                    .timeout(Duration.ofSeconds(12))
+                    .header("Content-Type", "application/json")
+                    .header("x-goog-api-key", apiKey)
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                    .build();
+
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 200 && response.statusCode() < 300) {
+                JsonNode root = objectMapper.readTree(response.body());
+                String text = extractReplyText(root);
+                if (text != null && !text.isBlank()) return text.trim();
+            }
+        } catch (Exception ex) {
+            log.warn("Gemini insight request failed: {}", ex.getMessage());
+        }
+        return null;
+    }
+
+    public String getModelName() {
+        return apiKey.isBlank() ? "statistical-model" : model;
     }
 
     private String extractReplyText(JsonNode root) {
@@ -143,12 +180,23 @@ public class AiChatService {
         return null;
     }
 
-    private String buildSystemInstruction(PlatformStats stats, String actorRole, String actorIdentity) {
+    private String buildSystemInstruction(PlatformStats stats, String actorRole, String actorIdentity, String language) {
         String roleContext = actorRole != null
                 ? "The user is currently signed in as " + actorRole + (actorIdentity != null ? " (" + actorIdentity + ")" : "") + "."
                 : "The user is browsing as a guest.";
+        String langName = switch (language != null ? language.toLowerCase(Locale.ROOT) : "en") {
+            case "hi" -> "Hindi (हिन्दी)";
+            case "kn" -> "Kannada (ಕನ್ನಡ)";
+            case "ta" -> "Tamil (தமிழ்)";
+            case "es" -> "Spanish (Español)";
+            default -> "English";
+        };
+        String langRule = "English".equals(langName)
+                ? "Reply in clear English."
+                : "IMPORTANT: Reply naturally in " + langName + " (matching the user's selected UI language), while keeping FoodBridge feature names clear.";
         return """
                 You are BridgeBot, the friendly, concise AI assistant for FoodBridge — a Food Waste Redistribution Platform connecting food donors, verified NGOs, and volunteer couriers.
+                %s
                 %s
                 Live Platform Snapshot:
                 - Estimated meals rescued: %d
@@ -161,11 +209,12 @@ public class AiChatService {
                 Key FoodBridge Guidelines:
                 - Donors post surplus food under Donor Portal -> Add Food Donation, upload food photos, set preparation time & safe deadline, and can download PDF Sustainability Impact Certificates from their dashboard.
                 - NGOs browse Available Food (Grid or Map view), request partial or full servings safely (concurrency-locked against overbooking), and track deliveries in real time.
-                - Volunteers claim assignments, inspect pickup-to-dropoff routes on the interactive map, and verify handover using the Donor's 4-digit PIN or Camera QR Scanner.
+                - Volunteers claim assignments, inspect pickup-to-dropoff routes on the interactive map, share live GPS, optimize multi-stop routes, and verify handover using the Donor's 4-digit PIN or Camera QR Scanner.
                 - CRITICAL FOOD SAFETY RULE: Automated countdown timers and USDA FoodKeeper estimates are strictly advisory — NEVER tell a user food is safe based only on a timer; always emphasize physical sensory and temperature verification (> 60°C hot or <= 4°C chilled).
                 - Keep replies concise (3–6 short sentences or bullet points), warm, practical, and directly actionable.
                 """.formatted(
                 roleContext,
+                langRule,
                 stats.totalMealsRescued(),
                 stats.totalFoodWeightKg(),
                 stats.co2PreventedKg(),

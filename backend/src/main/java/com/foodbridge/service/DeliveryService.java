@@ -84,6 +84,145 @@ public class DeliveryService {
         return toResponse(del, showCode);
     }
 
+    public DeliveryResponse getByRequestId(Long requestId, User actor) {
+        VolunteerAssignment va = assignmentRepository.findByRequestId(requestId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No delivery assignment exists for this request yet"));
+        Delivery del = deliveryRepository.findByAssignmentId(va.getId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Delivery record not found"));
+        return getById(del.getId(), actor);
+    }
+
+    @Transactional
+    public DeliveryResponse updateLiveLocation(Long deliveryId, User actor, UpdateLocationRequest dto) {
+        Delivery del = deliveryRepository.findByIdWithDetails(deliveryId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Delivery not found"));
+        VolunteerAssignment va = del.getAssignment();
+        boolean isAssignedVol = va.getVolunteer() != null && va.getVolunteer().getUser().getId().equals(actor.getId());
+        if (!isAssignedVol && actor.getRole() != Role.ADMIN) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Only the assigned volunteer or admin can publish live GPS coordinates");
+        }
+        del.setCurrentLatitude(dto.latitude());
+        del.setCurrentLongitude(dto.longitude());
+        del.setLocationUpdatedAt(LocalDateTime.now());
+        Delivery saved = deliveryRepository.save(del);
+        return toResponse(saved, actor.getRole() != Role.VOLUNTEER);
+    }
+
+    /**
+     * Computes a nearest-neighbor multi-stop pickup/dropoff route for all active deliveries
+     * assigned to the volunteer (respecting pickup-before-dropoff precedence).
+     */
+    public OptimizedRouteResponse getOptimizedVolunteerRoute(User user, Double startLat, Double startLng) {
+        List<Delivery> tasks;
+        if (user.getRole() == Role.ADMIN) {
+            tasks = deliveryRepository.findAllByOrderByCreatedAtDesc();
+        } else {
+            Volunteer vol = volunteerRepository.findByUserId(user.getId())
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Volunteer profile not found"));
+            tasks = deliveryRepository.findByAssignmentVolunteerIdOrderByUpdatedAtDesc(vol.getId());
+        }
+
+        List<Delivery> active = tasks.stream()
+                .filter(d -> d.getStatus() == DeliveryStatus.ASSIGNED
+                        || d.getStatus() == DeliveryStatus.EN_ROUTE_PICKUP
+                        || d.getStatus() == DeliveryStatus.PICKED_UP)
+                .toList();
+
+        FoodScienceDatasetService.GeoPoint origin = (startLat != null && startLng != null)
+                ? new FoodScienceDatasetService.GeoPoint(startLat, startLng)
+                : datasetService.resolveCoordinates(null, null, user.getAddress(), user.getCity());
+
+        if (active.isEmpty()) {
+            return new OptimizedRouteResponse(origin.lat(), origin.lng(), 0, 0.0, 0, null, List.of());
+        }
+
+        record PendingLeg(Delivery delivery, boolean isPickup, FoodScienceDatasetService.GeoPoint point, String org, String addr, String city) {}
+        java.util.List<PendingLeg> pool = new java.util.ArrayList<>();
+        java.util.Set<Long> pickedUpIds = new java.util.HashSet<>();
+
+        for (Delivery d : active) {
+            DonationRequest req = d.getAssignment().getRequest();
+            FoodDonation don = req.getDonation();
+            FoodScienceDatasetService.GeoPoint pPt = datasetService.resolveCoordinates(
+                    don.getLatitude(), don.getLongitude(), d.getPickupAddress(), d.getCity());
+            FoodScienceDatasetService.GeoPoint dPt = datasetService.resolveCoordinates(
+                    null, null, d.getDropoffAddress(), req.getDropoffCity());
+            if (d.getStatus() == DeliveryStatus.PICKED_UP) {
+                pickedUpIds.add(d.getId());
+            } else {
+                pool.add(new PendingLeg(d, true, pPt, don.getDonor().getOrganizationName(), d.getPickupAddress(), d.getCity()));
+            }
+            pool.add(new PendingLeg(d, false, dPt, req.getNgo().getOrganizationName(), d.getDropoffAddress(), req.getDropoffCity()));
+        }
+
+        java.util.List<OptimizedRouteStop> ordered = new java.util.ArrayList<>();
+        FoodScienceDatasetService.GeoPoint cursor = origin;
+        double totalKm = 0.0;
+        int totalMinutes = 0;
+        int seq = 1;
+
+        while (!pool.isEmpty()) {
+            PendingLeg best = null;
+            double bestDist = Double.MAX_VALUE;
+            for (PendingLeg leg : pool) {
+                if (!leg.isPickup() && !pickedUpIds.contains(leg.delivery().getId())) {
+                    continue; // Cannot drop off before picking up
+                }
+                double dist = datasetService.haversineKm(cursor, leg.point());
+                if (dist < bestDist) {
+                    bestDist = dist;
+                    best = leg;
+                }
+            }
+            if (best == null) break;
+            pool.remove(best);
+            if (best.isPickup()) {
+                pickedUpIds.add(best.delivery().getId());
+            }
+            double roadEstKm = Math.round(bestDist * 1.25 * 10.0) / 10.0; // Urban road factor ~1.25x Haversine
+            int legMins = Math.max(3, (int) Math.round((roadEstKm / 24.0) * 60.0));
+            totalKm = Math.round((totalKm + roadEstKm) * 10.0) / 10.0;
+            totalMinutes += legMins;
+            DonationRequest req = best.delivery().getAssignment().getRequest();
+            ordered.add(new OptimizedRouteStop(
+                    seq++,
+                    best.delivery().getId(),
+                    best.isPickup() ? "PICKUP" : "DROPOFF",
+                    best.org(),
+                    req.getDonation().getTitle(),
+                    best.addr(),
+                    best.city(),
+                    best.point().lat(),
+                    best.point().lng(),
+                    roadEstKm,
+                    legMins,
+                    req.getRequestedServings()
+            ));
+            cursor = best.point();
+        }
+
+        String gmapsUrl = buildMultiStopGoogleMapsUrl(origin, ordered);
+        return new OptimizedRouteResponse(
+                origin.lat(), origin.lng(), ordered.size(), totalKm, totalMinutes, gmapsUrl, ordered
+        );
+    }
+
+    private String buildMultiStopGoogleMapsUrl(FoodScienceDatasetService.GeoPoint origin, List<OptimizedRouteStop> stops) {
+        if (stops.isEmpty()) return null;
+        OptimizedRouteStop last = stops.get(stops.size() - 1);
+        StringBuilder sb = new StringBuilder("https://www.google.com/maps/dir/?api=1&travelmode=driving");
+        sb.append("&origin=").append(origin.lat()).append(",").append(origin.lng());
+        sb.append("&destination=").append(last.latitude()).append(",").append(last.longitude());
+        if (stops.size() > 1) {
+            sb.append("&waypoints=");
+            for (int i = 0; i < stops.size() - 1; i++) {
+                if (i > 0) sb.append("%7C");
+                sb.append(stops.get(i).latitude()).append(",").append(stops.get(i).longitude());
+            }
+        }
+        return sb.toString();
+    }
+
     public List<DeliveryResponse> getOpenTasks(String city) {
         return deliveryRepository.findByStatusOrderByCreatedAtDesc(DeliveryStatus.OPEN).stream()
                 .filter(d -> city == null || city.isBlank() || (d.getCity() != null && d.getCity().equalsIgnoreCase(city.trim())))

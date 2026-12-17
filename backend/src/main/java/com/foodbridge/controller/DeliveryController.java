@@ -41,6 +41,32 @@ public class DeliveryController {
         return ResponseEntity.ok(deliveryService.getVolunteerTasks(volunteer));
     }
 
+    @GetMapping("/my/optimized-route")
+    public ResponseEntity<OptimizedRouteResponse> myOptimizedRoute(
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lng,
+            Authentication auth
+    ) {
+        User volunteer = authService.getByEmail(auth.getName());
+        return ResponseEntity.ok(deliveryService.getOptimizedVolunteerRoute(volunteer, lat, lng));
+    }
+
+    @GetMapping("/by-request/{requestId}")
+    public ResponseEntity<DeliveryResponse> getByRequestId(@PathVariable Long requestId, Authentication auth) {
+        User actor = authService.getByEmail(auth.getName());
+        return ResponseEntity.ok(deliveryService.getByRequestId(requestId, actor));
+    }
+
+    @PutMapping("/{id}/location")
+    public ResponseEntity<DeliveryResponse> updateLiveLocation(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateLocationRequest dto,
+            Authentication auth
+    ) {
+        User actor = authService.getByEmail(auth.getName());
+        return ResponseEntity.ok(deliveryService.updateLiveLocation(id, actor, dto));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<DeliveryResponse> getById(@PathVariable Long id, Authentication auth) {
         User actor = authService.getByEmail(auth.getName());

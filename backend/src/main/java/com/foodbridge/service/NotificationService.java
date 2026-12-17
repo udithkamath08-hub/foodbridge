@@ -17,25 +17,37 @@ public class NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final ActivityLogRepository activityLogRepository;
+    private final AlertDispatchService alertDispatchService;
 
     public NotificationService(
             NotificationRepository notificationRepository,
-            ActivityLogRepository activityLogRepository
+            ActivityLogRepository activityLogRepository,
+            AlertDispatchService alertDispatchService
     ) {
         this.notificationRepository = notificationRepository;
         this.activityLogRepository = activityLogRepository;
+        this.alertDispatchService = alertDispatchService;
     }
 
     @Transactional
     public void notifyUser(User user, String title, String message, String type) {
         if (user == null) return;
+        String resolvedType = type != null ? type : "INFO";
         Notification n = new Notification();
         n.setUser(user);
         n.setTitle(title);
         n.setMessage(message);
-        n.setType(type != null ? type : "INFO");
+        n.setType(resolvedType);
         n.setReadFlag(false);
         notificationRepository.save(n);
+
+        // Dispatch real Email & SMS alerts asynchronously for important events when providers are configured
+        if ("ACTION".equals(resolvedType) || "WARNING".equals(resolvedType) || "SUCCESS".equals(resolvedType)) {
+            alertDispatchService.sendEmailAsync(user.getEmail(), user.getFullName(), "FoodBridge: " + title, message);
+            if ("ACTION".equals(resolvedType) || "WARNING".equals(resolvedType)) {
+                alertDispatchService.sendSmsAsync(user.getPhone(), "FoodBridge Alert — " + title + ": " + message);
+            }
+        }
     }
 
     @Transactional
