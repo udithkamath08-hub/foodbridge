@@ -1,4 +1,12 @@
 {
     "java.compile.nullAnalysis.mode": "disabled",
-    "java.configuration.updateBuildConfiguration": "automatic"
+    "java.configuration.updateBuildConfiguration": "automatic",
+    "java.configuration.runtimes": [
+        {
+            "name": "JavaSE-21",
+            "path": "C:\\Users\\udith\\AppData\\Local\\Programs\\java-tools\\jdk21",
+            "default": true
+        }
+    ],
+    "maven.executable.path": "C:\\Users\\udith\\AppData\\Local\\Programs\\java-tools\\maven\\bin\\mvn.cmd"
 }
